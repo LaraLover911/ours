@@ -2,12 +2,11 @@
 
 import * as React from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { CloudSun, Dices, Gift, MapPin, Plus, Sparkles, ThumbsUp, X } from "lucide-react";
+import { Dices, Gift, Plus, Sparkles, ThumbsUp } from "lucide-react";
 import { toast } from "sonner";
 import { useApp } from "@/components/providers/app-provider";
 import { useLovePrefs } from "@/components/couple/love-page";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { DATE_CATEGORIES } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import { errorMessage } from "@/lib/utils/errors";
@@ -44,131 +43,6 @@ export function ideaTags(i: Pick<DateIdea, "setting" | "budget" | "duration">) {
   return t;
 }
 
-type Place = { name: string; lat: number; lon: number };
-type Day = { date: string; code: number; tmax: number; rain: number | null };
-const PLACE_KEY = "ours:date-weather-place";
-
-function readPlace(): Place | null {
-  try {
-    const raw = window.localStorage.getItem(PLACE_KEY);
-    return raw ? (JSON.parse(raw) as Place) : null;
-  } catch {
-    return null;
-  }
-}
-function writePlace(p: Place | null) {
-  try {
-    if (p) window.localStorage.setItem(PLACE_KEY, JSON.stringify(p));
-    else window.localStorage.removeItem(PLACE_KEY);
-  } catch {
-    /* storage blocked: the place only lasts for this visit */
-  }
-}
-
-/** WMO weather codes → emoji and whether it is a day to stay in. */
-function describe(d: Day) {
-  const c = d.code;
-  const wet = (c >= 51 && c <= 67) || (c >= 80 && c <= 82) || c >= 95;
-  const snow = (c >= 71 && c <= 77) || c === 85 || c === 86;
-  const emoji = c === 0 ? "☀️" : c <= 2 ? "🌤️" : c === 3 ? "☁️" : c <= 48 ? "🌫️" : snow ? "❄️" : c >= 95 ? "⛈️" : wet ? "🌧️" : "🌥️";
-  const stayIn = wet || snow || (d.rain ?? 0) >= 60 || d.tmax < 4;
-  return { emoji, stayIn };
-}
-
-function Weather({ onDays }: { onDays: (d: Day[] | null) => void }) {
-  const [place, setPlace] = React.useState<Place | null>(null);
-  const [days, setDays] = React.useState<Day[] | null>(null);
-  const [err, setErr] = React.useState<string | null>(null);
-  const [q, setQ] = React.useState("");
-  const [hits, setHits] = React.useState<Place[] | null>(null);
-  const [editing, setEditing] = React.useState(false);
-
-  React.useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- the stored place lives in this browser only, read after mount
-    setPlace(readPlace());
-  }, []);
-
-  React.useEffect(() => {
-    if (!place) {
-      onDays(null);
-      return;
-    }
-    let live = true;
-    fetch(`/api/weather?lat=${place.lat}&lon=${place.lon}`)
-      .then(async (r) => {
-        const j = await r.json().catch(() => ({}));
-        if (!live) return;
-        if (!r.ok) throw new Error(j.error ?? "Wetter nicht erreichbar");
-        setDays(j.days);
-        setErr(null);
-        onDays(j.days);
-      })
-      .catch((e: Error) => {
-        if (!live) return;
-        setDays(null);
-        setErr(e.message);
-        onDays(null);
-      });
-    return () => {
-      live = false;
-    };
-  }, [place, onDays]);
-
-  async function search(e: React.FormEvent) {
-    e.preventDefault();
-    const r = await fetch(`/api/geo/search?q=${encodeURIComponent(q)}`).catch(() => null);
-    const j = r ? await r.json().catch(() => ({})) : {};
-    if (!r?.ok) return toast.error(j.error ?? "Ortssuche nicht erreichbar");
-    setHits((j.items as { name: string; region: string | null; lat: number; lon: number }[]).map((h) => ({ name: h.region ? `${h.name}, ${h.region}` : h.name, lat: h.lat, lon: h.lon })));
-  }
-
-  if (!place || editing) {
-    return (
-      <div className="rounded-2xl bg-muted/70 p-3">
-        <form onSubmit={search} className="flex gap-2">
-          <Input value={q} onChange={(e) => setQ(e.target.value.slice(0, 80))} placeholder="Ort fürs Wetter, z. B. Berlin" aria-label="Ort fürs Wetter" className="min-w-0 flex-1" />
-          <Button type="submit" variant="soft" disabled={q.trim().length < 2}>Suchen</Button>
-          {editing ? <Button type="button" variant="ghost" size="icon" aria-label="Abbrechen" onClick={() => { setEditing(false); setHits(null); }}><X /></Button> : null}
-        </form>
-        {hits ? (
-          <ul className="mt-2 grid gap-1">
-            {hits.length ? hits.map((h) => (
-              <li key={`${h.lat},${h.lon}`}>
-                <button type="button" className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[14px] hover:bg-card" onClick={() => { writePlace(h); setPlace(h); setEditing(false); setHits(null); setQ(""); }}>
-                  <MapPin className="size-3.5 text-primary" /> {h.name}
-                </button>
-              </li>
-            )) : <li className="px-2 text-[13px] text-muted-foreground">Nichts gefunden.</li>}
-          </ul>
-        ) : (
-          <p className="mt-2 text-[12px] text-muted-foreground">Optional. Der Ort bleibt nur in diesem Browser gespeichert, dein Standort wird nie abgefragt.</p>
-        )}
-      </div>
-    );
-  }
-  return (
-    <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-muted/70 px-3 py-2 text-[13.5px]">
-      <CloudSun className="size-4 text-primary" />
-      <button type="button" className="font-medium hover:underline" onClick={() => setEditing(true)} aria-label={`Ort ändern: ${place.name}`}>{place.name.split(",")[0]}</button>
-      {days ? (
-        days.slice(0, 2).map((d, i) => {
-          const w = describe(d);
-          return (
-            <span key={d.date} className="rounded-full bg-card px-2.5 py-1">
-              {i === 0 ? "Heute" : "Morgen"} {w.emoji} {Math.round(d.tmax)}°{d.rain != null ? ` · ${d.rain}% Regen` : ""}
-            </span>
-          );
-        })
-      ) : err ? (
-        <span className="text-muted-foreground">Wetter gerade nicht erreichbar</span>
-      ) : (
-        <span className="text-muted-foreground">lädt…</span>
-      )}
-      <button type="button" className="ml-auto text-[12px] text-muted-foreground hover:text-foreground" onClick={() => { writePlace(null); setPlace(null); setDays(null); }}>entfernen</button>
-    </div>
-  );
-}
-
 function Seg<T extends string | number>({ label, value, options, onChange }: { label: string; value: T | "any"; options: readonly { id: T; label: string }[]; onChange: (v: T | "any") => void }) {
   return (
     <div role="radiogroup" aria-label={label} className="flex flex-wrap items-center gap-1.5">
@@ -182,7 +56,7 @@ function Seg<T extends string | number>({ label, value, options, onChange }: { l
   );
 }
 
-/** Rolls one of your own saved ideas, filtered by place, budget, time and the weather. */
+/** Rolls one of your own saved ideas, filtered by place, budget and time. */
 export function DateGenerator({ ideas, onPlan, onCreate, onChanged }: { ideas: Idea[]; onPlan: (i: Idea) => void; onCreate: (preset: Partial<DateIdea>) => void; onChanged: () => void }) {
   const { supabase, me, partner } = useApp();
   const love = useLovePrefs();
@@ -191,13 +65,10 @@ export function DateGenerator({ ideas, onPlan, onCreate, onChanged }: { ideas: I
   const [budget, setBudget] = React.useState<0 | 1 | 2 | 3 | "any">("any");
   const [duration, setDuration] = React.useState<"short" | "evening" | "day" | "weekend" | "any">("any");
   const [surprise, setSurprise] = React.useState(false);
-  const [days, setDays] = React.useState<Day[] | null>(null);
   const [result, setResult] = React.useState<{ idea: Idea; sealed: boolean } | null>(null);
   const [spinning, setSpinning] = React.useState<string | null>(null);
   const spinRef = React.useRef(0);
-  const onDays = React.useCallback((d: Day[] | null) => setDays(d), []);
 
-  const stayIn = days ? describe(days[0]).stayIn : false;
   const open = ideas.filter((i) => i.status === "idee");
   const pool = open.filter((i) => {
     if (setting !== "any" && i.setting !== setting && i.setting !== "both") return false;
@@ -205,8 +76,7 @@ export function DateGenerator({ ideas, onPlan, onCreate, onChanged }: { ideas: I
     if (duration !== "any" && i.duration !== duration) return false;
     return true;
   });
-  const weatherPool = setting === "any" && stayIn ? pool.filter((i) => i.setting !== "outdoor") : pool;
-  const finalPool = weatherPool.length ? weatherPool : pool;
+  const finalPool = pool;
   const untagged = open.filter((i) => i.setting == null || i.budget == null || i.duration == null).length;
 
   const weightOf = (i: Idea) => {
@@ -288,8 +158,6 @@ export function DateGenerator({ ideas, onPlan, onCreate, onChanged }: { ideas: I
         <Seg label="Wo" value={setting} options={[{ id: "indoor", label: "🏠 Drinnen" }, { id: "outdoor", label: "🌳 Draußen" }] as const} onChange={setSetting} />
         <Seg label="Budget" value={budget} options={BUDGETS} onChange={setBudget} />
         <Seg label="Zeit" value={duration} options={DURATIONS} onChange={setDuration} />
-        <Weather onDays={onDays} />
-        {stayIn && setting === "any" ? <p className="text-[12.5px] text-muted-foreground">Heute eher Wetter für drinnen, deshalb kommen Draußen-Ideen erst dran, wenn nichts anderes passt.</p> : null}
         {untagged && (setting !== "any" || budget !== "any" || duration !== "any") ? (
           <p className="text-[12.5px] text-muted-foreground">{untagged} {untagged === 1 ? "Idee hat" : "Ideen haben"} noch keine Angaben zu Ort, Budget oder Zeit und {untagged === 1 ? "fällt" : "fallen"} beim Filtern raus. Ergänzen geht über „Bearbeiten“.</p>
         ) : null}
