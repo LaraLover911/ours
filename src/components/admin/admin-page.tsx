@@ -204,7 +204,7 @@ export function AdminPage() {
           </div>
         </Card>
 
-        <Card icon={Send} title="Durchsage" hint={`Eine Mitteilung direkt auf ${partner?.display_name ?? "ihr"} Handy. Höchstens 5 am Tag.`}>
+        <Card icon={Send} title="Durchsage" hint={`Eine Mitteilung direkt auf ${partner?.display_name ? `${partner.display_name}s` : "ihr"} Handy. Höchstens 5 am Tag.`}>
           <div className="flex gap-2">
             <Input value={ping} onChange={(e) => setPing(e.target.value.slice(0, 160))} placeholder="z. B. Schau mal in den Chat 👀" aria-label="Durchsage" />
             <Button disabled={!ping.trim() || busy === "ping"} onClick={() => void run("ping", () => supabase.rpc("admin_ping", { p_title: ping }), "Durchsage geschickt", () => setPing(""))}>
