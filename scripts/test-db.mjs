@@ -837,6 +837,32 @@ const { data: conv } = await A.c.from("conversations").select("id").eq("is_defau
     check("collections: need a name", !!blank.error);
     psql("delete from public.memory_collections; delete from public.memories where title = 'Testmoment'");
   }
+  // Couple Wrapped
+  {
+    const before = await A.c.rpc("couple_wrapped", { p_year: 2031, p_month: 5 });
+    check("wrapped: empty month is all zeros", !before.error && before.data.messages === 0 && before.data.memories === 0, before.error?.message);
+    psql("insert into public.memories (created_by, title, happened_on) values ('" + A.id + "', 'Wrapped-Test', '2031-05-10')");
+    const after = await L.c.rpc("couple_wrapped", { p_year: 2031, p_month: 5 });
+    check("wrapped: counts real rows for both", after.data?.memories === 1 && after.data?.first_memory?.title === "Wrapped-Test");
+    const year = await A.c.rpc("couple_wrapped", { p_year: 2031 });
+    check("wrapped: year view includes the month", year.data?.memories === 1);
+    const bad = await A.c.rpc("couple_wrapped", { p_year: 2031, p_month: 13 });
+    check("wrapped: invalid month refused", !!bad.error);
+    const anon = await client().rpc("couple_wrapped", { p_year: 2031, p_month: 5 });
+    check("wrapped: strangers refused", !!anon.error);
+    check("wrapped: no per-person split", !JSON.stringify(after.data).includes(A.id) && !JSON.stringify(after.data).includes(L.id));
+    const keep = await A.c.from("wrapped_cards").insert({ period: "2031-05", card: "memories", value: { big: "1" } });
+    check("wrapped: card kept", !keep.error, keep.error?.message);
+    const seen = await L.c.from("wrapped_cards").select("card");
+    check("wrapped: partner sees kept card", (seen.data ?? []).length === 1);
+    const forged = await L.c.from("wrapped_cards").insert({ period: "2031-05", card: "games", value: {}, saved_by: A.id });
+    check("wrapped: cannot keep in partner's name", !!forged.error);
+    const huge = await A.c.from("wrapped_cards").insert({ period: "2031-05", card: "games", value: { x: "a".repeat(5000) } });
+    check("wrapped: card size limited", !!huge.error);
+    const badPeriod = await A.c.from("wrapped_cards").insert({ period: "May", card: "games", value: {} });
+    check("wrapped: period format enforced", !!badPeriod.error);
+    psql("delete from public.wrapped_cards; delete from public.memories where title = 'Wrapped-Test'");
+  }
   // Date generator
   {
     const idea = await A.c.from("date_ideas").insert({ title: "Picknick", setting: "outdoor", budget: 0, duration: "evening" }).select().single();

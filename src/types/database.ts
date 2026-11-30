@@ -1861,6 +1861,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"wrapped_cards": {
+                  Row: {
+                    "card": string,"created_at": string,"id": string,"period": string,"saved_by": string,"value": NonNullable<Json>
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "card": string,"created_at"?: string,"id"?: string,"period": string,"saved_by"?: string,"value": NonNullable<Json>
+                  }
+                  Update: {
+                    "card"?: string,"created_at"?: string,"id"?: string,"period"?: string,"saved_by"?: string,"value"?: NonNullable<Json>
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "wrapped_cards_saved_by_fkey"
+      columns: ["saved_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 }
           }
           Views: {
@@ -1920,6 +1940,9 @@ isOneToOne: false
                            },
 "couple_daily":
 { Args: Record<PropertyKey, never>; Returns: number
+                           },
+"couple_wrapped":
+{ Args: { "p_month"?: number,"p_year": number }; Returns: Json
                            },
 "daily_photo_status":
 { Args: Record<PropertyKey, never>; Returns: {

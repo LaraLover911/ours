@@ -27,6 +27,7 @@ import {
   Sparkles,
   Popcorn,
   HeartHandshake,
+  PartyPopper,
   type LucideIcon,
 } from "lucide-react";
 
@@ -48,6 +49,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/clips", label: "Clips", hint: "our little feed", icon: Clapperboard, group: "us" },
   { href: "/memories", label: "Memories", hint: "our story so far", icon: Images, group: "us" },
   { href: "/photo", label: "Photo", hint: "one a day", icon: Camera, group: "us" },
+  { href: "/wrapped", label: "Wrapped", hint: "euer Monat als Story", icon: PartyPopper, group: "us" },
   { href: "/voice", label: "Voice", hint: "Sprach-Postkarten", icon: Mic, group: "us" },
   { href: "/play", label: "Play", hint: "game night", icon: Joystick, group: "together" },
   { href: "/games", label: "Games", hint: "just for fun", icon: Gamepad2, group: "together" },
