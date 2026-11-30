@@ -71,14 +71,14 @@ isOneToOne: false
                   ]
                 },"calendar_events": {
                   Row: {
-                    "all_day": boolean,"color": string,"created_at": string,"created_by": string,"ends_at": string | null,"id": string,"location": string | null,"note": string | null,"starts_at": string,"title": string,"updated_at": string
+                    "all_day": boolean,"color": string,"created_at": string,"created_by": string,"ends_at": string | null,"id": string,"location": string | null,"note": string | null,"starts_at": string,"title": string,"updated_at": string,"watch_item_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "all_day"?: boolean,"color"?: string,"created_at"?: string,"created_by"?: string,"ends_at"?: string | null,"id"?: string,"location"?: string | null,"note"?: string | null,"starts_at": string,"title": string,"updated_at"?: string
+                    "all_day"?: boolean,"color"?: string,"created_at"?: string,"created_by"?: string,"ends_at"?: string | null,"id"?: string,"location"?: string | null,"note"?: string | null,"starts_at": string,"title": string,"updated_at"?: string,"watch_item_id"?: string | null
                   }
                   Update: {
-                    "all_day"?: boolean,"color"?: string,"created_at"?: string,"created_by"?: string,"ends_at"?: string | null,"id"?: string,"location"?: string | null,"note"?: string | null,"starts_at"?: string,"title"?: string,"updated_at"?: string
+                    "all_day"?: boolean,"color"?: string,"created_at"?: string,"created_by"?: string,"ends_at"?: string | null,"id"?: string,"location"?: string | null,"note"?: string | null,"starts_at"?: string,"title"?: string,"updated_at"?: string,"watch_item_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -86,6 +86,12 @@ isOneToOne: false
       columns: ["created_by"]
 isOneToOne: false
       referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "calendar_events_watch_item_id_fkey"
+      columns: ["watch_item_id"]
+isOneToOne: false
+      referencedRelation: "watch_items"
       referencedColumns: ["id"]
     }
                   ]
@@ -1803,14 +1809,14 @@ isOneToOne: false
                   ]
                 },"watch_items": {
                   Row: {
-                    "created_at": string,"created_by": string,"id": string,"kind": string,"overview": string | null,"poster_url": string | null,"status": string,"title": string,"tmdb_id": string | null,"watched_at": string | null,"year": string | null
+                    "created_at": string,"created_by": string,"id": string,"kind": string,"link": string | null,"overview": string | null,"poster_url": string | null,"status": string,"title": string,"tmdb_id": string | null,"watched_at": string | null,"year": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string,"id"?: string,"kind"?: string,"overview"?: string | null,"poster_url"?: string | null,"status"?: string,"title": string,"tmdb_id"?: string | null,"watched_at"?: string | null,"year"?: string | null
+                    "created_at"?: string,"created_by"?: string,"id"?: string,"kind"?: string,"link"?: string | null,"overview"?: string | null,"poster_url"?: string | null,"status"?: string,"title": string,"tmdb_id"?: string | null,"watched_at"?: string | null,"year"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string,"id"?: string,"kind"?: string,"overview"?: string | null,"poster_url"?: string | null,"status"?: string,"title"?: string,"tmdb_id"?: string | null,"watched_at"?: string | null,"year"?: string | null
+                    "created_at"?: string,"created_by"?: string,"id"?: string,"kind"?: string,"link"?: string | null,"overview"?: string | null,"poster_url"?: string | null,"status"?: string,"title"?: string,"tmdb_id"?: string | null,"watched_at"?: string | null,"year"?: string | null
                   }
                   Relationships: [
                     {
@@ -1841,6 +1847,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     },{
       foreignKeyName: "watch_ratings_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"watch_votes": {
+                  Row: {
+                    "created_at": string,"item_id": string,"user_id": string,"value": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"item_id": string,"user_id"?: string,"value": number
+                  }
+                  Update: {
+                    "created_at"?: string,"item_id"?: string,"user_id"?: string,"value"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "watch_votes_item_id_fkey"
+      columns: ["item_id"]
+isOneToOne: false
+      referencedRelation: "watch_items"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "watch_votes_user_id_fkey"
       columns: ["user_id"]
 isOneToOne: false
       referencedRelation: "profiles"

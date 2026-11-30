@@ -837,6 +837,25 @@ const { data: conv } = await A.c.from("conversations").select("id").eq("is_defau
     check("collections: need a name", !!blank.error);
     psql("delete from public.memory_collections; delete from public.memories where title = 'Testmoment'");
   }
+  // Watch Together
+  {
+    const it = await A.c.from("watch_items").insert({ title: "Testfilm", kind: "other", link: "https://www.youtube.com/watch?v=abc" }).select().single();
+    check("watch: link saved", !it.error && it.data.link.startsWith("https://"), it.error?.message);
+    const bad = await A.c.from("watch_items").update({ link: "javascript:alert(1)" }).eq("id", it.data.id);
+    check("watch: only https links", !!bad.error);
+    const http = await A.c.from("watch_items").update({ link: "http://example.com" }).eq("id", it.data.id);
+    check("watch: no plain http", !!http.error);
+    const v1 = await A.c.from("watch_votes").insert({ item_id: it.data.id, value: 1 });
+    const v2 = await L.c.from("watch_votes").insert({ item_id: it.data.id, value: 1 });
+    check("watch: both vote", !v1.error && !v2.error, v1.error?.message ?? v2.error?.message);
+    const forge = await L.c.from("watch_votes").upsert({ item_id: it.data.id, user_id: A.id, value: -1 });
+    check("watch: cannot vote for the partner", !!forge.error || psql(`select value from public.watch_votes where user_id='${A.id}'`) === "1");
+    const night = await L.c.from("calendar_events").insert({ title: "🍿 Filmabend: Testfilm", starts_at: new Date(Date.now() + 86400e3).toISOString(), watch_item_id: it.data.id }).select().single();
+    check("watch: movie night in calendar", !night.error, night.error?.message);
+    const strangers = await client().from("watch_votes").select("item_id");
+    check("watch: strangers see no votes", (strangers.data ?? []).length === 0);
+    psql("delete from public.calendar_events where watch_item_id is not null; delete from public.watch_items where title = 'Testfilm'");
+  }
   // Secret Codes
   {
     psql("delete from public.secrets");

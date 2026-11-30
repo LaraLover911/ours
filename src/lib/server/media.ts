@@ -93,3 +93,21 @@ export async function searchMedia(provider: MediaProvider, q: string): Promise<M
     }
   }
 }
+
+/** TMDB recommendations for a title on your list ("movie:123" or "tv:456"). */
+export async function tmdbRecommendations(id: string) {
+  const m = /^(movie|tv):(\d{1,10})$/.exec(id);
+  if (!m) throw new Error("Ungültige ID");
+  type R = { id: number; title?: string; name?: string; poster_path: string | null; release_date?: string; first_air_date?: string; overview?: string };
+  const r = await getJson<{ results: R[] }>(`https://api.themoviedb.org/3/${m[1]}/${m[2]}/recommendations?language=de-DE&page=1`, { headers: { Authorization: `Bearer ${process.env.TMDB_API_TOKEN}` } }, "TMDB");
+  return r.results
+    .filter((x) => x.poster_path)
+    .slice(0, 12)
+    .map((x) => ({
+      id: `${m[1]}:${x.id}`,
+      title: x.title ?? x.name ?? "Unbekannt",
+      subtitle: [(x.release_date ?? x.first_air_date ?? "").slice(0, 4), m[1] === "tv" ? "Serie" : "Film"].filter(Boolean).join(" · "),
+      thumb: `https://image.tmdb.org/t/p/w342${x.poster_path}`,
+      meta: { kind: m[1], year: (x.release_date ?? x.first_air_date ?? "").slice(0, 4) || null, overview: (x.overview ?? "").slice(0, 400) },
+    }));
+}
