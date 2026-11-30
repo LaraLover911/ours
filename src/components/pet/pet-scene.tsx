@@ -20,7 +20,13 @@ export type SceneProps = {
   onSelect: (id: string | null) => void;
   onMove: (f: Furniture, x: number, z: number) => void;
   onTapMochi: () => void;
+  /** What Mochi wears on its head, if anything. */
+  hat?: HatSpec | null;
+  /** Mochi is out on a trip: the room is empty. */
+  away?: boolean;
 };
+
+export type HatSpec = { model: string; color: string };
 
 /**
  * Mochi's little house in 3D: low-poly primitives only (no model files to load),
@@ -55,14 +61,14 @@ export default function PetScene(props: SceneProps) {
         {props.furniture.map((f) => (
           <FurniturePiece key={f.id} f={f} editing={props.editing} selected={props.selected === f.id} onSelect={props.onSelect} onMove={props.onMove} reduced={props.reduced} />
         ))}
-        <Mochi stage={props.stage} mood={props.mood} cue={props.cue} reduced={props.reduced} onTap={props.editing ? undefined : props.onTapMochi} />
+        {props.away ? null : <Mochi stage={props.stage} mood={props.mood} cue={props.cue} reduced={props.reduced} hat={props.hat ?? null} onTap={props.editing ? undefined : props.onTapMochi} />}
       </Canvas>
     </div>
   );
 }
 
 function Lights({ dark, room }: { dark: boolean; room: RoomId }) {
-  const night = dark || room === "bedroom";
+  const night = dark || room === "bedroom" || room === "attic";
   return (
     <>
       <hemisphereLight args={[night ? "#cdd3ff" : "#fff6f0", night ? "#3a2c3a" : "#d9b3bd", night ? 1.7 : 2.3]} />
@@ -117,13 +123,26 @@ function Room({ room, house, dark }: { room: RoomId; house: HouseRow | undefined
           {/* window */}
           <mesh position={[0.7, 1.35, -S / 2 + 0.07]}>
             <boxGeometry args={[0.9, 0.7, 0.03]} />
-            <meshStandardMaterial color={room === "bedroom" || dark ? "#2d3561" : "#bfe0f3"} emissive={room === "bedroom" || dark ? "#1d2350" : "#9fd0ee"} emissiveIntensity={0.35} />
+            <meshStandardMaterial color={room === "bedroom" || room === "attic" || dark ? "#2d3561" : "#bfe0f3"} emissive={room === "bedroom" || room === "attic" || dark ? "#1d2350" : "#9fd0ee"} emissiveIntensity={0.35} />
           </mesh>
           <mesh position={[0.7, 1.35, -S / 2 + 0.09]}>
             <boxGeometry args={[0.04, 0.7, 0.02]} />
             <meshStandardMaterial color="#ffffff" />
           </mesh>
-          {room === "bedroom" ? (
+          {room === "attic" ? (
+            [
+              [0.45, 1.6],
+              [0.62, 1.25],
+              [0.9, 1.45],
+              [1.05, 1.15],
+            ].map(([x, y], i) => (
+              <mesh key={i} position={[x, y, -S / 2 + 0.1]}>
+                <sphereGeometry args={[0.03, 6, 5]} />
+                <meshStandardMaterial color="#fff6c8" emissive="#fff1a8" emissiveIntensity={1} />
+              </mesh>
+            ))
+          ) : null}
+          {room === "bedroom" || room === "attic" ? (
             <mesh position={[0.95, 1.52, -S / 2 + 0.1]}>
               <sphereGeometry args={[0.09, 10, 8]} />
               <meshStandardMaterial color="#fff6c8" emissive="#fff1a8" emissiveIntensity={0.8} />
@@ -376,7 +395,7 @@ const CHEEK = "#f6a9bd";
 const INK = "#3b2a33";
 
 /** Mochi: an original little rice-cake spirit with a sprout that grows into a flower. */
-function Mochi({ stage, mood, cue, reduced, onTap }: { stage: number; mood: Mood; cue: Cue | null; reduced: boolean; onTap?: () => void }) {
+function Mochi({ stage, mood, cue, reduced, hat, onTap }: { stage: number; mood: Mood; cue: Cue | null; reduced: boolean; hat: HatSpec | null; onTap?: () => void }) {
   const root = React.useRef<THREE.Group>(null);
   const body = React.useRef<THREE.Group>(null);
   const eyes = React.useRef<THREE.Group>(null);
@@ -526,11 +545,143 @@ function Mochi({ stage, mood, cue, reduced, onTap }: { stage: number; mood: Mood
                 </mesh>
               ))
             : null}
-          <Sprout stage={stage} />
+          {hat ? <Hat3D hat={hat} /> : <Sprout stage={stage} />}
         </group>
       </group>
     </group>
   );
+}
+
+/** Low-poly hats, sitting on top of Mochi's head (top is at y ≈ 0.98). */
+function Hat3D({ hat }: { hat: HatSpec }) {
+  const c = hat.color;
+  const mat = <meshStandardMaterial color={c} flatShading roughness={0.7} />;
+  switch (hat.model) {
+    case "cone":
+      return (
+        <group position={[0, 0.92, 0]} rotation={[0, 0, 0.12]}>
+          <mesh position={[0, 0.25, 0]}>
+            <coneGeometry args={[0.3, 0.55, 10]} />
+            {mat}
+          </mesh>
+          <mesh position={[0, 0.02, 0]}>
+            <torusGeometry args={[0.29, 0.06, 6, 14]} />
+            <meshStandardMaterial color="#ffffff" flatShading />
+          </mesh>
+          <mesh position={[0, 0.56, 0]}>
+            <sphereGeometry args={[0.08, 8, 6]} />
+            <meshStandardMaterial color="#ffffff" flatShading />
+          </mesh>
+        </group>
+      );
+    case "beanie":
+      return (
+        <group position={[0, 0.84, 0]}>
+          <mesh scale={[1, 0.75, 1]}>
+            <sphereGeometry args={[0.42, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2]} />
+            {mat}
+          </mesh>
+          <mesh position={[0, 0.02, 0]}>
+            <torusGeometry args={[0.41, 0.05, 6, 16]} />
+            {mat}
+          </mesh>
+          <mesh position={[0, 0.36, 0]}>
+            <sphereGeometry args={[0.09, 8, 6]} />
+            <meshStandardMaterial color="#ffffff" flatShading />
+          </mesh>
+        </group>
+      );
+    case "brim":
+      return (
+        <group position={[0, 0.9, 0]}>
+          <mesh>
+            <cylinderGeometry args={[0.62, 0.62, 0.03, 18]} />
+            {mat}
+          </mesh>
+          <mesh position={[0, 0.13, 0]}>
+            <cylinderGeometry args={[0.28, 0.33, 0.26, 14]} />
+            {mat}
+          </mesh>
+          <mesh position={[0, 0.04, 0]}>
+            <cylinderGeometry args={[0.335, 0.335, 0.06, 14]} />
+            <meshStandardMaterial color="#e86a8f" flatShading />
+          </mesh>
+        </group>
+      );
+    case "bow":
+      return (
+        <group position={[0.28, 0.9, 0.15]} rotation={[0, 0, -0.3]}>
+          {[-1, 1].map((sd) => (
+            <mesh key={sd} position={[sd * 0.12, 0, 0]} rotation={[0, 0, (sd * Math.PI) / 2]}>
+              <coneGeometry args={[0.1, 0.2, 4]} />
+              {mat}
+            </mesh>
+          ))}
+          <mesh>
+            <sphereGeometry args={[0.05, 8, 6]} />
+            {mat}
+          </mesh>
+        </group>
+      );
+    case "wreath":
+      return (
+        <group position={[0, 0.9, 0]}>
+          {Array.from({ length: 9 }, (_, i) => {
+            const a = (i / 9) * Math.PI * 2;
+            return (
+              <mesh key={i} position={[Math.cos(a) * 0.34, 0, Math.sin(a) * 0.34]}>
+                <sphereGeometry args={[0.08, 7, 5]} />
+                <meshStandardMaterial color={i % 2 ? c : "#ffffff"} flatShading />
+              </mesh>
+            );
+          })}
+        </group>
+      );
+    case "ears":
+      return (
+        <group position={[0, 0.88, 0]}>
+          {[-1, 1].map((sd) => (
+            <group key={sd} position={[sd * 0.17, 0.25, 0]} rotation={[0, 0, sd * -0.18]}>
+              <mesh scale={[0.45, 1, 0.3]}>
+                <sphereGeometry args={[0.25, 10, 8]} />
+                {mat}
+              </mesh>
+              <mesh position={[0, 0, 0.05]} scale={[0.25, 0.75, 0.2]}>
+                <sphereGeometry args={[0.25, 8, 6]} />
+                <meshStandardMaterial color="#ffc3d4" flatShading />
+              </mesh>
+            </group>
+          ))}
+        </group>
+      );
+    case "crown":
+      return (
+        <group position={[0, 0.9, 0]}>
+          <mesh position={[0, 0.06, 0]}>
+            <cylinderGeometry args={[0.3, 0.3, 0.14, 10, 1, true]} />
+            <meshStandardMaterial color={c} metalness={0.4} roughness={0.35} flatShading side={2} />
+          </mesh>
+          {Array.from({ length: 5 }, (_, i) => {
+            const a = (i / 5) * Math.PI * 2;
+            return (
+              <mesh key={i} position={[Math.cos(a) * 0.3, 0.2, Math.sin(a) * 0.3]}>
+                <coneGeometry args={[0.06, 0.16, 4]} />
+                <meshStandardMaterial color={c} metalness={0.4} roughness={0.35} flatShading />
+              </mesh>
+            );
+          })}
+        </group>
+      );
+    case "halo":
+      return (
+        <mesh position={[0, 1.22, 0]} rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[0.3, 0.035, 8, 24]} />
+          <meshStandardMaterial color={c} emissive={c} emissiveIntensity={0.9} />
+        </mesh>
+      );
+    default:
+      return null;
+  }
 }
 
 function Mouth({ mood }: { mood: Mood }) {

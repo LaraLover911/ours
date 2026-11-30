@@ -837,6 +837,71 @@ const { data: conv } = await A.c.from("conversations").select("id").eq("is_defau
     check("collections: need a name", !!blank.error);
     psql("delete from public.memory_collections; delete from public.memories where title = 'Testmoment'");
   }
+  // Pet World
+  {
+    psql("delete from public.pet_trips; delete from public.pet_garden; delete from public.pet_story; update public.pets set coins = 2000, xp = 0, stage = 0, sleeping = false, cosmetic = null; update public.pet_stats set hunger = 90, energy = 90, joy = 80, clean = 90, measured_at = now()");
+    const w = await A.c.rpc("pet_world");
+    check("pet world: loads with season and worlds", !w.error && !!w.data.season?.season && w.data.worlds.length === 5, w.error?.message);
+    const far = await A.c.rpc("pet_trip_start", { p_world: "stars" });
+    check("pet world: locked worlds refused", !!far.error);
+    const go = await A.c.rpc("pet_trip_start", { p_world: "meadow" });
+    check("pet world: trip starts", !go.error && go.data.trip?.world === "meadow", go.error?.message);
+    const feedAway = await L.c.rpc("pet_act", { p_action: "pet" });
+    check("pet world: no care while away", !!feedAway.error);
+    const early = await L.c.rpc("pet_trip_collect");
+    check("pet world: cannot collect early", !!early.error);
+    psql("update public.pet_trips set returns_at = now() - interval '1 minute' where collected_at is null");
+    const coinsBefore = Number(psql("select coins from public.pets"));
+    const back = await L.c.rpc("pet_trip_collect");
+    check("pet world: partner collects, loot paid", !back.error && back.data.loot?.coins > 0 && Number(psql("select coins from public.pets")) === coinsBefore + back.data.loot.coins, back.error?.message);
+    const again = await L.c.rpc("pet_trip_collect");
+    check("pet world: loot only once", !!again.error);
+    const rareBuy = await A.c.rpc("pet_buy", { p_item: "moon_crown" });
+    check("pet world: rare cosmetics cannot be bought", !!rareBuy.error);
+    const season = psql("select public.pet_season() ->> 'season'");
+    const off = { winter: "hat_sun", spring: "hat_santa", summer: "hat_santa", autumn: "hat_santa" }[season];
+    const offBuy = await A.c.rpc("pet_buy", { p_item: off });
+    check("pet world: out-of-season item refused", !!offBuy.error);
+    const hat = await A.c.rpc("pet_buy", { p_item: "hat_bow" });
+    check("pet world: cosmetic bought", !hat.error, hat.error?.message);
+    const wear = await L.c.rpc("pet_wear", { p_item: "hat_bow" });
+    check("pet world: partner puts it on", !wear.error && wear.data.cosmetic === "hat_bow", wear.error?.message);
+    const notOwned = await A.c.rpc("pet_wear", { p_item: "moon_crown" });
+    check("pet world: cannot wear what you do not own", !!notOwned.error);
+    const noGarden = await A.c.rpc("pet_garden_act", { p_action: "plant", p_plot: 0, p_seed: "seed_carrot" });
+    check("pet world: garden must be unlocked", !!noGarden.error);
+    await A.c.rpc("pet_buy", { p_item: "room_garden" }).then(() => psql("update public.pet_house set unlocked = true where room = 'garden'"));
+    await A.c.rpc("pet_buy", { p_item: "seed_carrot" });
+    const plant = await A.c.rpc("pet_garden_act", { p_action: "plant", p_plot: 0, p_seed: "seed_carrot" });
+    check("pet world: planted", !plant.error && plant.data.garden.length === 1, plant.error?.message);
+    const plot5 = await A.c.rpc("pet_garden_act", { p_action: "plant", p_plot: 5, p_seed: "seed_carrot" });
+    check("pet world: locked plots refused", !!plot5.error);
+    const readyBefore = new Date(psql("select ready_at from public.pet_garden where plot = 0")).getTime();
+    const water = await L.c.rpc("pet_garden_act", { p_action: "water", p_plot: 0 });
+    const readyAfter = new Date(psql("select ready_at from public.pet_garden where plot = 0")).getTime();
+    check("pet world: watering together speeds it up", !water.error && water.data.got.together === true && readyAfter < readyBefore - 3600e3, water.error?.message);
+    const water2 = await A.c.rpc("pet_garden_act", { p_action: "water", p_plot: 0 });
+    check("pet world: no watering spam", !!water2.error);
+    const unripe = await A.c.rpc("pet_garden_act", { p_action: "harvest", p_plot: 0 });
+    check("pet world: cannot harvest early", !!unripe.error);
+    psql("update public.pet_garden set ready_at = now() - interval '1 minute'");
+    const carrotsBefore = Number(psql("select coalesce((select qty from public.pet_inventory where item_id = 'carrot'), 0)"));
+    const harvest = await A.c.rpc("pet_garden_act", { p_action: "harvest", p_plot: 0 });
+    check("pet world: harvest gives carrots", !harvest.error && Number(psql("select qty from public.pet_inventory where item_id = 'carrot'")) === carrotsBefore + 3, harvest.error?.message);
+    const story1 = await A.c.rpc("pet_story_claim");
+    check("pet world: story chapter 1 needs furniture", !!story1.error);
+    psql("insert into public.pet_furniture (pet_id, item_id, room, x, z) select id, 'plant', 'living', 0, 0 from public.pets cross join generate_series(1, 3)");
+    const c1 = await A.c.rpc("pet_story_claim");
+    const c2 = await L.c.rpc("pet_story_claim");
+    const c3 = await A.c.rpc("pet_story_claim");
+    check("pet world: chapters claim in order with rewards", !c1.error && !c2.error && !c3.error && c3.data.story_claimed === 3 && psql("select qty from public.pet_inventory where item_id = 'explorer_hat'") === "1", (c1.error ?? c2.error ?? c3.error)?.message);
+    const c4 = await A.c.rpc("pet_story_claim");
+    check("pet world: chapter 4 waits for real progress", !!c4.error);
+    const direct = await A.c.from("pet_trips").insert({ pet_id: psql("select id from public.pets"), world: "stars", returns_at: new Date().toISOString() });
+    check("pet world: no direct writes", !!direct.error);
+    check("pet world: personality from real events", ["foodie", "playful", "cuddly", "tidy", "explorer", "gardener", "newcomer"].includes((await A.c.rpc("pet_world")).data.personality));
+    psql("delete from public.pet_furniture; delete from public.pet_trips; delete from public.pet_garden; delete from public.pet_story; update public.pets set cosmetic = null, coins = 50");
+  }
   // Watch Together
   {
     const it = await A.c.from("watch_items").insert({ title: "Testfilm", kind: "other", link: "https://www.youtube.com/watch?v=abc" }).select().single();

@@ -27,6 +27,7 @@ import {
   Sofa,
   ListChecks,
   Check,
+  Compass,
 } from "lucide-react";
 import { useApp } from "@/components/providers/app-provider";
 import { ErrorState } from "@/components/shared/states";
@@ -38,9 +39,10 @@ import { useReducedMotion } from "@/hooks/use-media-query";
 import { useNow } from "@/hooks/use-now";
 import { cn } from "@/lib/utils";
 import { timeAgo } from "@/lib/utils/dates";
-import { ACHIEVEMENTS, EVENT_TEXT, MOOD_TEXT, QUEST_TEXT, ROOMS, STAGES, STAT_LABEL, type Cue, type RoomId, type Stats } from "@/lib/pet/catalog";
+import { ACHIEVEMENTS, EVENT_TEXT, MOOD_TEXT, QUEST_TEXT, RARITY, ROOMS, SEASON, STAGES, STAT_LABEL, type Cue, type RoomId, type Stats } from "@/lib/pet/catalog";
 import { usePet, type Furniture, type PetData, type PetItem } from "./use-pet";
 import { FloorPlan, Mochi2D } from "./mochi-2d";
+import { PetWorldPanel, hatOf } from "./pet-world";
 import { SnackCatch } from "./snack-catch";
 import { gameFont } from "./game-font";
 
@@ -70,7 +72,8 @@ const subscribeTheme = (cb: () => void) => {
 const isDark = () => document.documentElement.dataset.theme === "dark";
 
 const VIEW_KEY = "ours:pet-view";
-const BURST: Record<string, string> = { feed: "🍎", pet: "💗", clean: "🫧", play: "🎵", minigame: "⭐", quest: "🪙", buy: "🛍️", evolve: "✨", wake: "☀️", sleep: "🌙", furnish: "🪄" };
+const BURST: Record<string, string> = { feed: "🍎", pet: "💗", clean: "🫧", play: "🎵", minigame: "⭐", quest: "🪙", buy: "🛍️", evolve: "✨", wake: "☀️", sleep: "🌙", furnish: "🪄", trip: "🎒", trip_back: "🎁", plant: "🌱", water: "💧", harvest: "🧺", wear: "🎀", story: "📖" };
+const SEASON_FLAKES: Record<string, string> = { winter: "❄", spring: "🌸", summer: "✨", autumn: "🍂" };
 
 export function PetPage() {
   const { me, nameOf } = useApp();
@@ -138,6 +141,12 @@ export function PetPage() {
   const owned = (kind: PetItem["kind"]) => d.items.filter((i) => i.kind === kind && qty(i.id) > 0);
   const partnerCue = pet.cue && pet.cue.by && pet.cue.by !== me.id && now != null && now - pet.cue.at < 4500 ? pet.cue : null;
   const claimable = d.quests.filter((q) => q.progress >= q.goal && !q.claimed_at).length;
+  const hat = hatOf(d);
+  const away = !!d.world.trip;
+  const tripWorld = away ? d.world.worlds.find((x) => x.id === d.world.trip!.world) : null;
+  const tripBack = away && now != null && new Date(d.world.trip!.returns_at).getTime() <= now;
+  const storyReady = d.world.story.some((c) => c.chapter === d.world.story_claimed + 1 && c.progress >= c.goal);
+  const worldBadge = (tripBack ? 1 : 0) + (storyReady ? 1 : 0) + (now != null ? d.world.garden.filter((g) => new Date(g.ready_at).getTime() <= now).length : 0);
 
   const nudge = (dx: number, dz: number, drot = 0) => {
     if (!sel) return;
@@ -184,21 +193,33 @@ export function PetPage() {
                 onSelect={setSelected}
                 onMove={(f, x, z) => void pet.move(f, x, z, f.rot)}
                 onTapMochi={() => void pet.act("pet")}
+                hat={hat}
+                away={away}
               />
             ) : (
               <FloorPlan furniture={furniture} items={d.items} editing={editing} selected={selected} onSelect={setSelected} onMove={(f, x, z) => void pet.move(f, x, z, f.rot)} floor={room === "garden" ? "#cfe3bf" : (house?.floor ?? "#e9d5c4")}>
-                <button
-                  type="button"
-                  className="absolute top-[58%] left-1/2 w-[34%] max-w-44 -translate-x-1/2 -translate-y-1/2"
-                  onClick={() => !editing && void pet.act("pet")}
-                  aria-label={`${p.name} streicheln`}
-                  tabIndex={editing ? -1 : 0}
-                >
-                  <Mochi2D mood={mood} stage={p.stage} className={cn("w-full text-[#2b2140]", !reduced && "transition-transform active:scale-95")} />
-                </button>
+                {away ? null : (
+                  <button
+                    type="button"
+                    className="absolute top-[58%] left-1/2 w-[34%] max-w-44 -translate-x-1/2 -translate-y-1/2"
+                    onClick={() => !editing && void pet.act("pet")}
+                    aria-label={`${p.name} streicheln`}
+                    tabIndex={editing ? -1 : 0}
+                  >
+                    <Mochi2D mood={mood} stage={p.stage} hat={hat} className={cn("w-full text-[#2b2140]", !reduced && "transition-transform active:scale-95")} />
+                  </button>
+                )}
               </FloorPlan>
             )}
             <Burst cue={pet.cue} reduced={reduced} />
+            {!reduced ? <SeasonFlakes symbol={SEASON_FLAKES[d.world.season.season]} /> : null}
+            {away && tripWorld ? (
+              <button type="button" onClick={() => openTab("world")} className="absolute top-1/2 left-1/2 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center rounded-3xl border-[3px] border-white bg-white/90 px-5 py-3 text-center shadow-[0_6px_0_rgba(43,33,64,.12)] dark:border-white/15 dark:bg-[#231d3a]/95">
+                <span className="text-4xl" aria-hidden>{tripWorld.emoji}</span>
+                <span className="text-[14px] font-bold">{tripBack ? `${p.name} ist zurück!` : `${p.name} ist am ${tripWorld.name}`}</span>
+                <span className="text-[12px] opacity-70">{tripBack ? "Unter „Welt“ abholen" : "Schild an der Tür: bin bald zurück"}</span>
+              </button>
+            ) : null}
             {sleeping ? <span className={cn("pointer-events-none absolute top-[22%] left-[56%] text-3xl", !reduced && "animate-pulse")}>💤</span> : null}
 
             {/* Room chips + tools, floating over the scene */}
@@ -208,6 +229,7 @@ export function PetPage() {
                   {ROOMS.map((r) => (
                     <TabsTrigger
                       key={r.id}
+                      hidden={!unlocked(r.id) && (r.id === "kitchen" || r.id === "attic")}
                       value={r.id}
                       panel={false}
                       disabled={!unlocked(r.id)}
@@ -236,7 +258,7 @@ export function PetPage() {
             {/* Speech bubble */}
             <div className="pointer-events-none absolute right-3 bottom-3 left-3 flex justify-center" aria-live="polite">
               <p className="relative max-w-full truncate rounded-2xl border-[3px] border-white bg-white/95 px-4 py-1.5 text-center text-[14px] font-medium text-[#2b2140] shadow-[0_4px_0_rgba(43,33,64,.12)] dark:border-white/15 dark:bg-[#231d3a]/95 dark:text-white">
-                {partnerCue ? `${nameOf(partnerCue.by)} ${EVENT_TEXT[partnerCue.kind] ?? "war gerade bei Mochi"}` : editing ? "Zieh die Möbel an ihren Platz" : `${p.name} ${MOOD_TEXT[mood]}`}
+                {partnerCue ? `${nameOf(partnerCue.by)} ${EVENT_TEXT[partnerCue.kind] ?? "war gerade bei Mochi"}` : editing ? "Zieh die Möbel an ihren Platz" : away ? `${p.name} ist unterwegs` : `${p.name} ${MOOD_TEXT[mood]}`}
               </p>
             </div>
           </section>
@@ -254,11 +276,11 @@ export function PetPage() {
             />
           ) : (
             <div className="mt-4 grid grid-cols-5 gap-1" role="group" aria-label="Pflegen">
-              <ItemAction color="#ff9f43" icon={<Utensils />} label="Füttern" items={owned("food")} qty={qty} disabled={sleeping || pet.busy} onPick={(id) => void pet.act("feed", id)} onShop={() => openTab("shop")} />
-              <ItemAction color="#4aa8ff" icon={<Volleyball />} label="Spielen" items={owned("toy")} qty={qty} disabled={sleeping || pet.busy} onPick={(id) => void pet.act("play", id)} onShop={() => openTab("shop")} />
-              <ItemAction color="#2ec4b6" icon={<Bath />} label="Baden" items={owned("care")} qty={qty} disabled={sleeping || pet.busy} onPick={(id) => void pet.act("clean", id)} onShop={() => openTab("shop")} />
-              <GameButton color="#ff6fa0" icon={<Hand />} label="Streicheln" onClick={() => void pet.act("pet")} disabled={pet.busy} />
-              <GameButton color="#7b6cff" icon={sleeping ? <Sun /> : <Moon />} label={sleeping ? "Wecken" : "Schlafen"} onClick={() => void pet.act(sleeping ? "wake" : "sleep")} disabled={pet.busy} />
+              <ItemAction color="#ff9f43" icon={<Utensils />} label="Füttern" items={owned("food")} qty={qty} disabled={sleeping || away || pet.busy} onPick={(id) => void pet.act("feed", id)} onShop={() => openTab("shop")} />
+              <ItemAction color="#4aa8ff" icon={<Volleyball />} label="Spielen" items={owned("toy")} qty={qty} disabled={sleeping || away || pet.busy} onPick={(id) => void pet.act("play", id)} onShop={() => openTab("shop")} />
+              <ItemAction color="#2ec4b6" icon={<Bath />} label="Baden" items={owned("care")} qty={qty} disabled={sleeping || away || pet.busy} onPick={(id) => void pet.act("clean", id)} onShop={() => openTab("shop")} />
+              <GameButton color="#ff6fa0" icon={<Hand />} label="Streicheln" onClick={() => void pet.act("pet")} disabled={pet.busy || away} />
+              <GameButton color="#7b6cff" icon={sleeping ? <Sun /> : <Moon />} label={sleeping ? "Wecken" : "Schlafen"} onClick={() => void pet.act(sleeping ? "wake" : "sleep")} disabled={pet.busy || away} />
             </div>
           )}
           <div className="mt-5 max-lg:hidden">
@@ -273,12 +295,13 @@ export function PetPage() {
 
           <div ref={panelRef} className="scroll-mt-4">
             <Tabs value={tab} onValueChange={setTab}>
-              <TabsList className="grid w-full grid-cols-5 gap-1 rounded-[20px] border-[3px] border-white bg-white/70 p-1 shadow-[0_4px_0_rgba(43,33,64,.08)] backdrop-blur-md dark:border-white/10 dark:bg-white/5">
-                <MenuTab value="quests" icon={<ListChecks />} label="Aufgaben" badge={claimable} />
+              <TabsList className="grid w-full grid-cols-6 gap-1 rounded-[20px] border-[3px] border-white bg-white/70 p-1 shadow-[0_4px_0_rgba(43,33,64,.08)] backdrop-blur-md dark:border-white/10 dark:bg-white/5">
+                <MenuTab value="quests" icon={<ListChecks />} label="Aufgaben" short="Ziele" badge={claimable} />
+                <MenuTab value="world" icon={<Compass />} label="Welt" badge={worldBadge} />
                 <MenuTab value="shop" icon={<ShoppingBag />} label="Shop" />
                 <MenuTab value="game" icon={<Gamepad2 />} label="Snack-Fangen" short="Spiel" />
                 <MenuTab value="trophies" icon={<Trophy />} label="Erfolge" />
-                <MenuTab value="history" icon={<History />} label="Tagebuch" />
+                <MenuTab value="history" icon={<History />} label="Tagebuch" short="Buch" />
               </TabsList>
 
               <TabsContent value="quests" className="mt-3">
@@ -312,6 +335,9 @@ export function PetPage() {
                     })}
                   </ul>
                 </Panel>
+              </TabsContent>
+              <TabsContent value="world" className="mt-3">
+                {now != null ? <PetWorldPanel d={d} pet={pet} now={now} /> : null}
               </TabsContent>
               <TabsContent value="shop" className="mt-3">
                 <Shop data={d} qty={qty} unlocked={unlocked} busy={pet.busy} onBuy={(id) => void pet.buy(id)} />
@@ -758,12 +784,13 @@ function EditPanel({
   );
 }
 
-const KIND_TITLE: Record<string, string> = { food: "Essen", toy: "Spielzeug", care: "Pflege", furniture: "Möbel", room: "Räume" };
+const KIND_TITLE: Record<string, string> = { food: "Essen", toy: "Spielzeug", care: "Pflege", furniture: "Möbel", room: "Räume", seed: "Samen", cosmetic: "Garderobe" };
 const EFFECT_LABEL: Record<string, string> = { hunger: "Satt", energy: "Energie", joy: "Freude", clean: "Sauber" };
 
 function Shop({ data, qty, unlocked, busy, onBuy }: { data: PetData; qty: (id: string) => number; unlocked: (r: RoomId) => boolean; busy: boolean; onBuy: (id: string) => void }) {
   const p = data.state.pet;
-  const kinds = ["food", "toy", "care", "furniture", "room"] as const;
+  const kinds = ["food", "toy", "care", "seed", "furniture", "cosmetic", "room"] as const;
+  const season = data.world.season.season;
   const [kind, setKind] = React.useState<(typeof kinds)[number]>("food");
   return (
     <Panel title="Shop" subtitle={`Nur mit Spielmünzen, kein echtes Geld. Ihr habt ${p.coins} Münzen.`}>
@@ -782,11 +809,12 @@ function Shop({ data, qty, unlocked, busy, onBuy }: { data: PetData; qty: (id: s
       </div>
       <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3">
         {data.items
-          .filter((i) => i.kind === kind)
+          .filter((i) => i.kind === kind && !i.effect.find_only && (!i.effect.season || i.effect.season === season))
           .map((i) => {
             const locked = i.min_stage > p.stage;
             const have = kind === "room" ? unlocked(i.effect.room as RoomId) : false;
-            const ownedToy = kind === "toy" && qty(i.id) > 0;
+            const ownedToy = (kind === "toy" || kind === "cosmetic") && qty(i.id) > 0;
+            const rarity = kind === "cosmetic" ? RARITY[String(i.effect.rarity)] : null;
             const effect = Object.entries(i.effect)
               .filter(([k]) => EFFECT_LABEL[k])
               .map(([k, v]) => `${Number(v) > 0 ? "+" : ""}${v} ${EFFECT_LABEL[k]}`)
@@ -796,8 +824,8 @@ function Shop({ data, qty, unlocked, busy, onBuy }: { data: PetData; qty: (id: s
                 <span className="grid size-14 place-items-center rounded-2xl bg-white text-3xl shadow-[0_3px_0_rgba(43,33,64,.08)] dark:bg-white/10">{locked ? <Lock className="size-5 opacity-60" /> : i.emoji}</span>
                 <p className="w-full truncate text-[14px] font-semibold">{i.name}</p>
                 <p className="line-clamp-2 min-h-8 text-[11.5px] leading-tight opacity-70">
-                  {locked ? `ab Stufe „${STAGES[i.min_stage].name}“` : effect || (kind === "toy" ? "bleibt für immer" : kind === "room" ? "neuer Raum" : "zum Aufstellen")}
-                  {kind !== "room" && qty(i.id) ? ` · ${qty(i.id)} im Lager` : ""}
+                  {locked ? `ab Stufe „${STAGES[i.min_stage].name}“` : effect || (kind === "toy" ? "bleibt für immer" : kind === "room" ? "neuer Raum" : kind === "seed" ? `wächst ${String(i.effect.hours)} Std.` : kind === "cosmetic" ? (rarity?.label ? `${rarity.label} · nur jetzt im ${SEASON[season].name}` : "für Mochis Kopf") : "zum Aufstellen")}
+                  {kind !== "room" && kind !== "cosmetic" && qty(i.id) ? ` · ${qty(i.id)} im Lager` : ""}
                 </p>
                 {have || ownedToy ? (
                   <span className="flex h-10 items-center gap-1 text-[13px] font-semibold text-[#2e9e5b]">
@@ -813,6 +841,26 @@ function Shop({ data, qty, unlocked, busy, onBuy }: { data: PetData; qty: (id: s
           })}
       </ul>
     </Panel>
+  );
+}
+
+/** A few drifting snowflakes, petals or leaves for the season. Decoration only. */
+function SeasonFlakes({ symbol }: { symbol?: string }) {
+  if (!symbol) return null;
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+      {[8, 22, 37, 51, 66, 79, 92].map((left, i) => (
+        <motion.span
+          key={left}
+          className="absolute -top-6 text-[14px] opacity-70"
+          style={{ left: `${left}%` }}
+          animate={{ y: [0, 720], x: [0, i % 2 ? 14 : -14, 0], rotate: [0, 180] }}
+          transition={{ duration: 9 + (i % 3) * 2.5, repeat: Infinity, delay: i * 1.3, ease: "linear" }}
+        >
+          {symbol}
+        </motion.span>
+      ))}
+    </div>
   );
 }
 

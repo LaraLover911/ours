@@ -6,7 +6,7 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 import { useApp } from "@/components/providers/app-provider";
 import { freshChannel, uniqueTopic } from "@/lib/realtime";
 import { errorMessage } from "@/lib/utils/errors";
-import { clamp, type Cue, type Mood, type RoomId, type Stats } from "@/lib/pet/catalog";
+import { clamp, type Cue, type Mood, type Personality, type RoomId, type Season, type Stats } from "@/lib/pet/catalog";
 import type { Database } from "@/types/database";
 
 type T = Database["public"]["Tables"];
@@ -21,8 +21,28 @@ export type PetEvent = T["pet_events"]["Row"] & { data: Record<string, unknown> 
 
 export type PetState = { pet: Pet; stats: Stats; mood: Mood; bond: { points: number; level: number }; away_hours: number; server_time: string };
 
+export type World = { id: string; name: string; emoji: string; hours: number; min_stage: number; rare: string; chance: number; food: string };
+export type Trip = { id: string; world: string; started_by: string | null; started_at: string; returns_at: string; collected_at: string | null; collected_by: string | null; loot: { coins: number; food: string; food_qty: number; rare: string | null } | null };
+export type Plot = { plot: number; seed: string; planted_by: string | null; planted_at: string; ready_at: string; watered_at: string | null; watered_by: string | null };
+export type Chapter = { chapter: number; title: string; text: string; goal: number; progress: number; reward: number; item: string | null };
+export type PetWorld = {
+  season: { season: Season; event: string | null };
+  worlds: World[];
+  trip: Trip | null;
+  last_trip: Trip | null;
+  garden: Plot[];
+  plots: number;
+  harvests: number;
+  story: Chapter[];
+  story_claimed: number;
+  personality: Personality;
+  cosmetic: string | null;
+  server_time: string;
+};
+
 export type PetData = {
   state: PetState;
+  world: PetWorld;
   items: PetItem[];
   inventory: InventoryRow[];
   house: HouseRow[];
@@ -55,7 +75,7 @@ export function usePet() {
   }, []);
 
   const load = React.useCallback(async () => {
-    const [st, items, inv, house, furn, quests, ach, ev, evo] = await Promise.all([
+    const [st, items, inv, house, furn, quests, ach, ev, evo, world] = await Promise.all([
       supabase.rpc("pet_state"),
       supabase.from("pet_items").select("*").order("sort"),
       supabase.from("pet_inventory").select("*"),
@@ -65,8 +85,9 @@ export function usePet() {
       supabase.from("pet_achievements").select("*"),
       supabase.from("pet_events").select("*").order("created_at", { ascending: false }).limit(25),
       supabase.from("pet_evolution").select("*").order("stage"),
+      supabase.rpc("pet_world"),
     ]);
-    const err = st.error ?? items.error ?? inv.error ?? house.error ?? furn.error ?? quests.error ?? ach.error ?? ev.error ?? evo.error;
+    const err = st.error ?? items.error ?? inv.error ?? house.error ?? furn.error ?? quests.error ?? ach.error ?? ev.error ?? evo.error ?? world.error;
     if (err) {
       setError(errorMessage(err));
       return;
@@ -88,6 +109,7 @@ export function usePet() {
     else lastEvent.current ??= 0;
     commit({
       state,
+      world: world.data as unknown as PetWorld,
       items: (items.data ?? []) as PetItem[],
       inventory: inv.data ?? [],
       house: (house.data ?? []) as HouseRow[],
@@ -153,6 +175,7 @@ export function usePet() {
       }
       const cur = dataRef.current;
       if (cur && res && typeof res === "object" && "pet" in res) commit({ ...cur, state: res as PetState });
+      else if (cur && res && typeof res === "object" && "worlds" in res) commit({ ...cur, world: res as PetWorld });
       void nudge.current?.send({ type: "broadcast", event: "changed", payload: {} });
       void load();
       return res as Record<string, unknown> | null;
@@ -285,7 +308,19 @@ export function usePet() {
     [run, supabase],
   );
 
-  return { data, error, cue, busy, load, act, buy, place, move, store, claim, minigame, rename };
+  const tripStart = React.useCallback((world: string) => run(null, supabase.rpc("pet_trip_start", { p_world: world }), { cue: "trip" }), [run, supabase]);
+  const tripCollect = React.useCallback(() => run(null, supabase.rpc("pet_trip_collect"), { cue: "trip_back" }), [run, supabase]);
+  const garden = React.useCallback(
+    (action: "plant" | "water" | "harvest", plot: number, seed?: string) => run(null, supabase.rpc("pet_garden_act", { p_action: action, p_plot: plot, p_seed: seed }), { cue: action }),
+    [run, supabase],
+  );
+  const wear = React.useCallback(
+    (item: string | null) => run((d) => ({ ...d, world: { ...d.world, cosmetic: item } }), supabase.rpc("pet_wear", { p_item: item as string }), { cue: "wear" }),
+    [run, supabase],
+  );
+  const storyClaim = React.useCallback(() => run(null, supabase.rpc("pet_story_claim"), { cue: "quest" }), [run, supabase]);
+
+  return { data, error, cue, busy, load, act, buy, place, move, store, claim, minigame, rename, tripStart, tripCollect, garden, wear, storyClaim };
 }
 
 const round = (v: number) => Math.round(clamp(v, -1, 1) * 100) / 100;

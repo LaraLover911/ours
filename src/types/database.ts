@@ -1257,6 +1257,44 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"pet_garden": {
+                  Row: {
+                    "pet_id": string,"planted_at": string,"planted_by": string | null,"plot": number,"ready_at": string,"seed": string,"watered_at": string | null,"watered_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "pet_id": string,"planted_at"?: string,"planted_by"?: string | null,"plot": number,"ready_at": string,"seed": string,"watered_at"?: string | null,"watered_by"?: string | null
+                  }
+                  Update: {
+                    "pet_id"?: string,"planted_at"?: string,"planted_by"?: string | null,"plot"?: number,"ready_at"?: string,"seed"?: string,"watered_at"?: string | null,"watered_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "pet_garden_pet_id_fkey"
+      columns: ["pet_id"]
+isOneToOne: false
+      referencedRelation: "pets"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "pet_garden_planted_by_fkey"
+      columns: ["planted_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "pet_garden_seed_fkey"
+      columns: ["seed"]
+isOneToOne: false
+      referencedRelation: "pet_items"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "pet_garden_watered_by_fkey"
+      columns: ["watered_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"pet_house": {
                   Row: {
                     "floor": string,"pet_id": string,"room": string,"unlocked": boolean,"wall": string
@@ -1357,19 +1395,83 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
-                },"pets": {
+                },"pet_story": {
                   Row: {
-                    "coins": number,"created_at": string,"id": string,"last_cared_at": string,"name": string,"singleton": boolean,"sleeping": boolean,"stage": number,"updated_at": string,"version": number,"xp": number
+                    "chapter": number,"claimed_at": string,"claimed_by": string | null,"pet_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "coins"?: number,"created_at"?: string,"id"?: string,"last_cared_at"?: string,"name"?: string,"singleton"?: boolean,"sleeping"?: boolean,"stage"?: number,"updated_at"?: string,"version"?: number,"xp"?: number
+                    "chapter": number,"claimed_at"?: string,"claimed_by"?: string | null,"pet_id": string
                   }
                   Update: {
-                    "coins"?: number,"created_at"?: string,"id"?: string,"last_cared_at"?: string,"name"?: string,"singleton"?: boolean,"sleeping"?: boolean,"stage"?: number,"updated_at"?: string,"version"?: number,"xp"?: number
+                    "chapter"?: number,"claimed_at"?: string,"claimed_by"?: string | null,"pet_id"?: string
                   }
                   Relationships: [
-                    
+                    {
+      foreignKeyName: "pet_story_claimed_by_fkey"
+      columns: ["claimed_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "pet_story_pet_id_fkey"
+      columns: ["pet_id"]
+isOneToOne: false
+      referencedRelation: "pets"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"pet_trips": {
+                  Row: {
+                    "collected_at": string | null,"collected_by": string | null,"id": string,"loot": Json | null,"pet_id": string,"returns_at": string,"started_at": string,"started_by": string | null,"world": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "collected_at"?: string | null,"collected_by"?: string | null,"id"?: string,"loot"?: Json | null,"pet_id": string,"returns_at": string,"started_at"?: string,"started_by"?: string | null,"world": string
+                  }
+                  Update: {
+                    "collected_at"?: string | null,"collected_by"?: string | null,"id"?: string,"loot"?: Json | null,"pet_id"?: string,"returns_at"?: string,"started_at"?: string,"started_by"?: string | null,"world"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "pet_trips_collected_by_fkey"
+      columns: ["collected_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "pet_trips_pet_id_fkey"
+      columns: ["pet_id"]
+isOneToOne: false
+      referencedRelation: "pets"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "pet_trips_started_by_fkey"
+      columns: ["started_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"pets": {
+                  Row: {
+                    "coins": number,"cosmetic": string | null,"created_at": string,"id": string,"last_cared_at": string,"name": string,"singleton": boolean,"sleeping": boolean,"stage": number,"updated_at": string,"version": number,"xp": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "coins"?: number,"cosmetic"?: string | null,"created_at"?: string,"id"?: string,"last_cared_at"?: string,"name"?: string,"singleton"?: boolean,"sleeping"?: boolean,"stage"?: number,"updated_at"?: string,"version"?: number,"xp"?: number
+                  }
+                  Update: {
+                    "coins"?: number,"cosmetic"?: string | null,"created_at"?: string,"id"?: string,"last_cared_at"?: string,"name"?: string,"singleton"?: boolean,"sleeping"?: boolean,"stage"?: number,"updated_at"?: string,"version"?: number,"xp"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "pets_cosmetic_fkey"
+      columns: ["cosmetic"]
+isOneToOne: false
+      referencedRelation: "pet_items"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"places": {
                   Row: {
@@ -2506,11 +2608,17 @@ isOneToOne: false
 "pet_furnish":
 { Args: { "p_action": string,"p_id"?: string,"p_item"?: string,"p_room"?: string,"p_rot"?: number,"p_x"?: number,"p_z"?: number }; Returns: Json
                            },
+"pet_garden_act":
+{ Args: { "p_action": string,"p_plot": number,"p_seed"?: string }; Returns: Json
+                           },
 "pet_minigame":
 { Args: { "p_score": number }; Returns: Json
                            },
 "pet_mood":
 { Args: { "away_hours": number,"s": Omit<Database["public"]['Tables']["pet_stats"]['Row'], Database["public"]['Tables']["pet_stats"]['ComputedFields']>,"sleeping": boolean }; Returns: string
+                           },
+"pet_plots":
+{ Args: { "pid": string }; Returns: number
                            },
 "pet_quest_step":
 { Args: { "n"?: number,"q": string,"uid": string }; Returns: undefined
@@ -2521,12 +2629,22 @@ isOneToOne: false
 "pet_rename":
 { Args: { "p_name": string }; Returns: undefined
                            },
+"pet_season":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "pet_state":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"pet_story_claim":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"pet_story_progress":
+{ Args: { "pid": string }; Returns: Json
                            },
 "pet_the":
 { Args: Record<PropertyKey, never>; Returns: {
               "coins": number,
+"cosmetic": string | null,
 "created_at": string,
 "id": string,
 "last_cared_at": string,
@@ -2544,8 +2662,23 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"pet_trip_collect":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"pet_trip_start":
+{ Args: { "p_world": string }; Returns: Json
+                           },
 "pet_unlock":
 { Args: { "k": string,"pid": string,"uid": string }; Returns: undefined
+                           },
+"pet_wear":
+{ Args: { "p_item": string }; Returns: Json
+                           },
+"pet_world":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"pet_worlds":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "posted_photo_on":
 { Args: { "d": string }; Returns: boolean
