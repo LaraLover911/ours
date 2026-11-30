@@ -1525,6 +1525,58 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"secret_attempts": {
+                  Row: {
+                    "at": string,"secret_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "at"?: string,"secret_id": string,"user_id": string
+                  }
+                  Update: {
+                    "at"?: string,"secret_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "secret_attempts_secret_id_fkey"
+      columns: ["secret_id"]
+isOneToOne: false
+      referencedRelation: "secrets"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "secret_attempts_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"secrets": {
+                  Row: {
+                    "author_id": string,"body": string | null,"code_hash": string,"created_at": string,"hint": string | null,"id": string,"kind": string,"media_path": string | null,"recipient_id": string,"title": string,"unlocked_at": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "author_id"?: string,"body"?: string | null,"code_hash": string,"created_at"?: string,"hint"?: string | null,"id"?: string,"kind": string,"media_path"?: string | null,"recipient_id": string,"title": string,"unlocked_at"?: string | null
+                  }
+                  Update: {
+                    "author_id"?: string,"body"?: string | null,"code_hash"?: string,"created_at"?: string,"hint"?: string | null,"id"?: string,"kind"?: string,"media_path"?: string | null,"recipient_id"?: string,"title"?: string,"unlocked_at"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "secrets_author_id_fkey"
+      columns: ["author_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "secrets_recipient_id_fkey"
+      columns: ["recipient_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"shared_notes": {
                   Row: {
                     "body": string,"color": string,"created_at": string,"created_by": string,"id": string,"pinned": boolean,"title": string,"updated_at": string,"updated_by": string | null,"version": number
@@ -2499,6 +2551,20 @@ isOneToOne: false
 "sealed_surprises":
 { Args: Record<PropertyKey, never>; Returns: {
               "author_id": string,"created_at": string,"id": string,"kind": string,"reveal": string,"reveal_at": string,"wrap": string
+            }[]
+                           },
+"secret_create":
+{ Args: { "p_body"?: string,"p_code": string,"p_hint"?: string,"p_kind": string,"p_media_path"?: string,"p_title": string }; Returns: string
+                           },
+"secret_normalize":
+{ Args: { "p": string }; Returns: string
+                           },
+"secret_unlock":
+{ Args: { "p_code": string,"p_id": string }; Returns: Json
+                           },
+"secrets_for_me":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "author_id": string,"body": string,"created_at": string,"hint": string,"id": string,"kind": string,"media_path": string,"title": string,"tries_left": number,"unlocked_at": string
             }[]
                            },
 "send_affection":

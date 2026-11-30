@@ -837,6 +837,50 @@ const { data: conv } = await A.c.from("conversations").select("id").eq("is_defau
     check("collections: need a name", !!blank.error);
     psql("delete from public.memory_collections; delete from public.memories where title = 'Testmoment'");
   }
+  // Secret Codes
+  {
+    psql("delete from public.secrets");
+    const id = await A.c.rpc("secret_create", { p_kind: "message", p_title: "Für dich", p_code: "Pizza Abend", p_hint: "was wir freitags machen", p_body: "Ich liebe dich" });
+    check("secrets: created", !id.error && typeof id.data === "string", id.error?.message);
+    const direct = await L.c.from("secrets").select("body");
+    check("secrets: recipient cannot read the table", (direct.data ?? []).length === 0);
+    const hash = await A.c.from("secrets").select("code_hash");
+    check("secrets: hash is never readable", !!hash.error);
+    check("secrets: code not stored in plain", psql("select code_hash not ilike '%pizza%' from public.secrets") === "t");
+    const list = await L.c.rpc("secrets_for_me");
+    check("secrets: recipient sees title and hint only", list.data?.length === 1 && list.data[0].hint === "was wir freitags machen" && list.data[0].body === null);
+    const wrong = await L.c.rpc("secret_unlock", { p_id: id.data, p_code: "falsch" });
+    check("secrets: wrong code refused", wrong.data?.ok === false && wrong.data?.tries_left === 4);
+    const right = await L.c.rpc("secret_unlock", { p_id: id.data, p_code: "  pizza   ABEND " });
+    check("secrets: right code (normalized) opens", right.data?.ok === true && right.data?.body === "Ich liebe dich");
+    const self = await A.c.rpc("secret_unlock", { p_id: id.data, p_code: "pizza abend" });
+    check("secrets: author cannot unlock own secret", !!self.error);
+    const id2 = await A.c.rpc("secret_create", { p_kind: "riddle", p_title: "Rätsel", p_code: "Paris", p_hint: "Wo war unser erster Urlaub?", p_body: "Richtig!" });
+    for (let i = 0; i < 5; i++) await L.c.rpc("secret_unlock", { p_id: id2.data, p_code: "rom" + i });
+    const blocked = await L.c.rpc("secret_unlock", { p_id: id2.data, p_code: "paris" });
+    check("secrets: 5 wrong tries lock for an hour", blocked.data?.ok === false && blocked.data?.locked === true);
+    const noQ = await A.c.rpc("secret_create", { p_kind: "riddle", p_title: "x", p_code: "abc", p_body: "y" });
+    check("secrets: riddle needs a question", !!noQ.error);
+    const short = await A.c.rpc("secret_create", { p_kind: "message", p_title: "x", p_code: "ab", p_body: "y" });
+    check("secrets: code needs 3+ chars", !!short.error);
+    const foreign = await A.c.rpc("secret_create", { p_kind: "photo", p_title: "x", p_code: "abc", p_media_path: `${L.id}/secrets/x.jpg` });
+    check("secrets: only own files", !!foreign.error);
+    const direct2 = await A.c.from("secrets").insert({ recipient_id: L.id, kind: "message", title: "x", body: "y", code_hash: "plain" });
+    check("secrets: no direct insert around the hash", !!direct2.error);
+    const jpg = new Blob([new Uint8Array([255, 216, 255, 224])], { type: "image/jpeg" });
+    const photo = `${A.id}/secrets/s-${Date.now()}.jpg`;
+    await A.c.storage.from("media").upload(photo, jpg, { contentType: "image/jpeg" });
+    const pid = await A.c.rpc("secret_create", { p_kind: "photo", p_title: "Foto", p_code: "kuss", p_media_path: photo });
+    const before = await L.c.storage.from("media").createSignedUrl(photo, 60);
+    check("secrets: photo closed before unlock", !!before.error);
+    await L.c.rpc("secret_unlock", { p_id: pid.data, p_code: "KUSS" });
+    const after = await L.c.storage.from("media").createSignedUrl(photo, 60);
+    check("secrets: photo readable after unlock", !after.error, after.error?.message);
+    const anon = await client().rpc("secrets_for_me");
+    check("secrets: strangers see nothing", !!anon.error || (anon.data ?? []).length === 0);
+    await A.c.storage.from("media").remove([photo]);
+    psql("delete from public.secrets");
+  }
   // Couple Wrapped
   {
     const before = await A.c.rpc("couple_wrapped", { p_year: 2031, p_month: 5 });

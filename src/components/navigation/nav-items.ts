@@ -28,6 +28,7 @@ import {
   Popcorn,
   HeartHandshake,
   PartyPopper,
+  KeyRound,
   type LucideIcon,
 } from "lucide-react";
 
@@ -57,6 +58,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/watchlist", label: "Watchlist", hint: "movie night", icon: Popcorn, group: "together" },
   { href: "/moodboard", label: "Moodboard", hint: "the vibe", icon: LayoutDashboard, group: "together" },
   { href: "/surprises", label: "Daily Drop", hint: "Überraschungen mit Timer", icon: Gift, group: "together" },
+  { href: "/secrets", label: "Secret Codes", hint: "nur mit dem richtigen Code", icon: KeyRound, group: "together" },
   { href: "/studio", label: "Studio", hint: "secret surprises", icon: Wand2, group: "together" },
   { href: "/letters", label: "Letters", hint: "open when…", icon: Mail, group: "words" },
   { href: "/diary", label: "Diary", hint: "dear us", icon: BookHeart, group: "words" },

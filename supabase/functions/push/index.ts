@@ -311,6 +311,18 @@ async function handleEvent(cfg: Config, type: string, id: string) {
         category: "surprise",
       }));
     }
+    case "secret": {
+      // Secret Codes: only that something locked is waiting, never what.
+      const { data: x } = await admin.from("secrets").select("id, author_id, kind").eq("id", id).single();
+      if (!x) return [];
+      return notifyPartnerOf(cfg, x.author_id, `secret:${id}`, (name) => ({
+        title: x.kind === "riddle" ? "🧩 Ein Rätsel für dich" : "🔐 Ein Geheimnis für dich",
+        body: `${name} hat etwas für dich verschlossen. Nur mit dem richtigen Code geht es auf.`,
+        url: "/secrets",
+        tag: `secret-${id}`,
+        category: "surprise",
+      }));
+    }
     case "affection": {
       const { data: a } = await admin.from("affection_pings").select("id, sender_id, recipient_id, kind").eq("id", id).single();
       if (!a) return [];
