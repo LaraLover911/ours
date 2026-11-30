@@ -820,6 +820,53 @@ const { data: conv } = await A.c.from("conversations").select("id").eq("is_defau
     check("today picks: not for strangers", !!anonPicks.error);
     psql("delete from public.compliments; delete from public.today_prefs");
   }
+  // Daily Drop
+  {
+    psql("delete from public.surprises");
+    const jpg = new Blob([new Uint8Array([255, 216, 255, 224])], { type: "image/jpeg" });
+    const photo = `${A.id}/surprises/d-${Date.now()}.jpg`;
+    const voice = `${A.id}/surprises/v-${Date.now()}.webm`;
+    await A.c.storage.from("media").upload(photo, jpg, { contentType: "image/jpeg" });
+    await A.c.storage.from("media").upload(voice, new Blob([new Uint8Array([26, 69, 223, 163])], { type: "audio/webm" }), { contentType: "audio/webm" });
+    const foreign = await A.c.from("surprises").insert({ recipient_id: L.id, title: "x", body: "", media_paths: [`${L.id}/surprises/not-mine.jpg`] });
+    check("drop: only your own files", !!foreign.error);
+    const wrongArea = await A.c.from("surprises").insert({ recipient_id: L.id, title: "x", body: "", media_paths: [`${A.id}/chat/x.jpg`] });
+    check("drop: only files from the surprises folder", !!wrongArea.error);
+    const empty = await A.c.from("surprises").insert({ recipient_id: L.id, title: "x", body: "  " });
+    check("drop: needs words, media, voice or a gift", !!empty.error);
+    const badGift = await A.c.from("surprises").insert({ recipient_id: L.id, title: "x", body: "", gift: "diamond" });
+    check("drop: only known gifts", !!badGift.error);
+    const tooMany = await A.c.from("surprises").insert({ recipient_id: L.id, title: "x", body: "", media_paths: Array.from({ length: 7 }, (_, i) => `${A.id}/surprises/${i}.jpg`) });
+    check("drop: at most 6 photos or videos", !!tooMany.error);
+    const later = await A.c.from("surprises").insert({ recipient_id: L.id, title: "Für morgen", body: "", gift: "rose", reveal: "stars", media_paths: [photo], voice_path: voice, voice_ms: 4200, reveal_at: new Date(Date.now() + 3600e3).toISOString() }).select().single();
+    check("drop: scheduled with photo, voice and gift", !later.error, later.error?.message);
+    const early = await L.c.storage.from("media").createSignedUrl(photo, 60);
+    const earlyVoice = await L.c.storage.from("media").createSignedUrl(voice, 60);
+    check("drop: files sealed until the opening time", !early.data?.signedUrl && !earlyVoice.data?.signedUrl);
+    const sealed = await L.c.rpc("sealed_surprises");
+    check("drop: calendar shows style, not content", sealed.data?.[0]?.reveal === "stars" && !("title" in (sealed.data?.[0] ?? {})), JSON.stringify(sealed.data?.[0]));
+    check("drop: no push before its time", psql(`select notified_at is null from public.surprises where id = '${later.data.id}'`) === "t");
+    psql(`update public.surprises set reveal_at = now() - interval '1 second' where id = '${later.data.id}'`);
+    const due = psql("select public.push_due_drops()");
+    check("drop: announced once its time comes", due === "1" && psql("select public.push_due_drops()") === "0", due);
+    const now1 = await L.c.storage.from("media").createSignedUrl(photo, 60);
+    const now2 = await L.c.storage.from("media").createSignedUrl(voice, 60);
+    check("drop: recipient opens photo and voice after reveal", !!now1.data?.signedUrl && !!now2.data?.signedUrl);
+    const sneakArchive = await A.c.from("surprises").update({ archived_at: new Date().toISOString() }).eq("id", later.data.id).select();
+    check("drop: author cannot touch the archive", !!sneakArchive.error);
+    const authorArch = await A.c.rpc("surprise_archive", { p_id: later.data.id });
+    check("drop: only the recipient archives", !!authorArch.error);
+    const arch = await L.c.rpc("surprise_archive", { p_id: later.data.id });
+    const archived = await L.c.from("surprises").select("archived_at").eq("id", later.data.id).single();
+    check("drop: recipient archives privately", !arch.error && !!archived.data?.archived_at, arch.error?.message);
+    await L.c.rpc("surprise_archive", { p_id: later.data.id, p_archived: false });
+    const now = await A.c.from("surprises").insert({ recipient_id: L.id, title: "Jetzt", body: "", gift: "teddy" }).select("notified_at").single();
+    check("drop: visible now = announced right away", !now.error && !!now.data?.notified_at, now.error?.message);
+    const swap = await A.c.from("surprises").update({ image_path: `${L.id}/surprises/x.jpg` }).eq("id", later.data.id).select();
+    check("drop: cannot swap in someone else's file later", !!swap.error);
+    await A.c.storage.from("media").remove([photo, voice]);
+    psql("delete from public.surprises");
+  }
   // Table privileges
   const trunc = psql("select count(*) from information_schema.role_table_grants where table_schema='public' and grantee in ('anon','authenticated') and privilege_type in ('TRUNCATE','TRIGGER','REFERENCES')");
   check("no TRUNCATE/TRIGGER/REFERENCES for client roles", trunc === "0", trunc);

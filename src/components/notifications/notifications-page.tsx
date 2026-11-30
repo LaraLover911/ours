@@ -24,7 +24,7 @@ const CATEGORIES: { id: string; label: string; hint: string; icon: React.Compone
   { id: "memory", label: "Erinnerungen", hint: "Neue Erinnerungen", icon: Images },
   { id: "daily_question", label: "Frage des Tages", hint: "Um 10 Uhr und wenn dein Schatz geantwortet hat", icon: MessageCircleQuestion },
   { id: "events", label: "Dates & Termine", hint: "Neue Date-Ideen und gemeinsame Termine", icon: CalendarHeart },
-  { id: "surprise", label: "Überraschungen", hint: "Wenn dir jemand etwas im Studio schickt", icon: Heart },
+  { id: "surprise", label: "Überraschungen", hint: "Daily Drops, sobald sie sich öffnen lassen, und Studio-Überraschungen", icon: Heart },
   { id: "affection", label: "Kleine Grüße", hint: "Umarmung, Kuss, Ich vermisse dich. Viele Grüße kurz hintereinander werden zu einer Mitteilung", icon: HandHeart },
 ];
 

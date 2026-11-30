@@ -299,6 +299,18 @@ async function handleEvent(cfg: Config, type: string, id: string) {
       }
       return out;
     }
+    case "drop": {
+      // Daily Drop: only that something arrived, never what it is.
+      const { data: d } = await admin.from("surprises").select("id, author_id, kind, reveal_at").eq("id", id).single();
+      if (!d || new Date(d.reveal_at).getTime() > Date.now() + 60_000) return [];
+      return notifyPartnerOf(cfg, d.author_id, `drop:${id}`, (name) => ({
+        title: d.kind === "hidden" ? "🤫 Da versteckt sich etwas" : "🎁 Ein Daily Drop für dich",
+        body: d.kind === "hidden" ? `${name} hat dir etwas auf der Startseite versteckt.` : `${name} hat dir etwas geschickt. Pack es in ours. aus.`,
+        url: d.kind === "hidden" ? "/" : "/surprises",
+        tag: `drop-${id}`,
+        category: "surprise",
+      }));
+    }
     case "affection": {
       const { data: a } = await admin.from("affection_pings").select("id, sender_id, recipient_id, kind").eq("id", id).single();
       if (!a) return [];

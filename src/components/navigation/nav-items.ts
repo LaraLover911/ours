@@ -53,7 +53,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/challenge", label: "Challenge", hint: "one little thing", icon: Sparkles, group: "together" },
   { href: "/watchlist", label: "Watchlist", hint: "movie night", icon: Popcorn, group: "together" },
   { href: "/moodboard", label: "Moodboard", hint: "the vibe", icon: LayoutDashboard, group: "together" },
-  { href: "/surprises", label: "Surprises", hint: "for you", icon: Gift, group: "together" },
+  { href: "/surprises", label: "Daily Drop", hint: "Überraschungen mit Timer", icon: Gift, group: "together" },
   { href: "/studio", label: "Studio", hint: "secret surprises", icon: Wand2, group: "together" },
   { href: "/letters", label: "Letters", hint: "open when…", icon: Mail, group: "words" },
   { href: "/diary", label: "Diary", hint: "dear us", icon: BookHeart, group: "words" },

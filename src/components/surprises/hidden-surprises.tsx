@@ -4,15 +4,14 @@ import * as React from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { useApp } from "@/components/providers/app-provider";
 import { HeartGlyph } from "@/components/shared/heart";
-import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { PrivateImage } from "@/components/shared/media";
+import { DropReveal } from "./drop-reveal";
 import { useQuery, must } from "@/hooks/use-query";
 import { useRealtimeRefetch } from "@/hooks/use-realtime-refetch";
 import type { Surprise } from "@/types/app";
 
 /** Hidden messages: a tiny heart appears somewhere on the home screen until it's found. */
 export function HiddenSurprises() {
-  const { supabase, me, nameOf } = useApp();
+  const { supabase, me } = useApp();
   const { data, refetch, setData } = useQuery(
     async () =>
       must(
@@ -59,19 +58,7 @@ export function HiddenSurprises() {
           ))}
         </AnimatePresence>
       </div>
-      <Dialog open={!!open} onOpenChange={(o) => !o && setOpen(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <p className="eyebrow">you found it ♡</p>
-            <DialogTitle>{open?.title}</DialogTitle>
-            <DialogDescription>von {nameOf(open?.author_id)}</DialogDescription>
-          </DialogHeader>
-          <DialogBody>
-            {open?.image_path ? <PrivateImage path={open.image_path} className="mb-4 aspect-[4/3] rounded-2xl" /> : null}
-            <p className="text-[16px] leading-relaxed whitespace-pre-wrap">{open?.body}</p>
-          </DialogBody>
-        </DialogContent>
-      </Dialog>
+      <DropReveal surprise={open} onClose={() => setOpen(null)} />
     </>
   );
 }

@@ -1521,14 +1521,14 @@ isOneToOne: true
                   ]
                 },"surprises": {
                   Row: {
-                    "author_id": string,"body": string,"created_at": string,"id": string,"image_path": string | null,"kind": string,"opened_at": string | null,"recipient_id": string,"reveal_at": string,"title": string,"wrap": string
+                    "archived_at": string | null,"author_id": string,"body": string,"created_at": string,"gift": string | null,"id": string,"image_path": string | null,"kind": string,"media_paths": (string)[],"notified_at": string | null,"opened_at": string | null,"recipient_id": string,"reveal": string,"reveal_at": string,"title": string,"voice_ms": number | null,"voice_path": string | null,"wrap": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "author_id"?: string,"body": string,"created_at"?: string,"id"?: string,"image_path"?: string | null,"kind"?: string,"opened_at"?: string | null,"recipient_id": string,"reveal_at"?: string,"title": string,"wrap"?: string
+                    "archived_at"?: string | null,"author_id"?: string,"body": string,"created_at"?: string,"gift"?: string | null,"id"?: string,"image_path"?: string | null,"kind"?: string,"media_paths"?: (string)[],"notified_at"?: string | null,"opened_at"?: string | null,"recipient_id": string,"reveal"?: string,"reveal_at"?: string,"title": string,"voice_ms"?: number | null,"voice_path"?: string | null,"wrap"?: string
                   }
                   Update: {
-                    "author_id"?: string,"body"?: string,"created_at"?: string,"id"?: string,"image_path"?: string | null,"kind"?: string,"opened_at"?: string | null,"recipient_id"?: string,"reveal_at"?: string,"title"?: string,"wrap"?: string
+                    "archived_at"?: string | null,"author_id"?: string,"body"?: string,"created_at"?: string,"gift"?: string | null,"id"?: string,"image_path"?: string | null,"kind"?: string,"media_paths"?: (string)[],"notified_at"?: string | null,"opened_at"?: string | null,"recipient_id"?: string,"reveal"?: string,"reveal_at"?: string,"title"?: string,"voice_ms"?: number | null,"voice_path"?: string | null,"wrap"?: string
                   }
                   Relationships: [
                     {
@@ -2348,6 +2348,9 @@ isOneToOne: false
 "push_dispatch":
 { Args: { "actor": string,"event_type": string,"record_id": string }; Returns: undefined
                            },
+"push_due_drops":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
 "push_public_key":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
@@ -2374,7 +2377,7 @@ isOneToOne: false
                            },
 "sealed_surprises":
 { Args: Record<PropertyKey, never>; Returns: {
-              "author_id": string,"created_at": string,"id": string,"kind": string,"reveal_at": string,"wrap": string
+              "author_id": string,"created_at": string,"id": string,"kind": string,"reveal": string,"reveal_at": string,"wrap": string
             }[]
                            },
 "send_affection":
@@ -2398,6 +2401,9 @@ isOneToOne: false
                            },
 "spotify_save":
 { Args: { "p_name": string,"p_product": string,"p_user": string }; Returns: undefined
+                           },
+"surprise_archive":
+{ Args: { "p_archived"?: boolean,"p_id": string }; Returns: undefined
                            },
 "today_picks":
 { Args: Record<PropertyKey, never>; Returns: Json
