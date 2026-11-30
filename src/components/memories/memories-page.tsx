@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils";
 import { formatDate } from "@/lib/utils/dates";
 import { errorMessage } from "@/lib/utils/errors";
 import { MemoryEditor, type MemoryWithMedia } from "./memory-editor";
+import { AddToCollection, Collections, Recap } from "./moments";
 
 const catOf = (id: string) => MEMORY_CATEGORIES.find((c) => c.id === id) ?? MEMORY_CATEGORIES[5];
 
@@ -206,6 +207,7 @@ function MemoryDetail({ memory, onClose, onEdit, onDeleted }: { memory: MemoryWi
                 {memory.description ? <p className="mt-5 text-[16px] leading-relaxed whitespace-pre-wrap">{memory.description}</p> : null}
                 <div className="mt-5 flex flex-wrap gap-2">
                   <Button variant="outline" size="sm" onClick={onEdit}><Pencil /> Bearbeiten</Button>
+                  <AddToCollection memoryId={memory.id} />
                   {memory.created_by === me.id ? (
                     <Button
                       variant="ghost"
@@ -264,7 +266,8 @@ export function MemoriesPage() {
   const [category, setCategory] = React.useState<string>("all");
   const [editorOpen, setEditorOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<MemoryWithMedia | null>(null);
-  const [tab, setTab] = React.useState(params.get("view") === "timeline" ? "timeline" : "album");
+  const view = params.get("view");
+  const [tab, setTab] = React.useState(view === "timeline" || view === "recap" || view === "collections" ? view : "album");
   const openId = params.get("open");
 
   const { data, loading, error, refetch, setData } = useQuery(
@@ -318,6 +321,8 @@ export function MemoriesPage() {
             <TabsList>
               <TabsTrigger value="album">Album</TabsTrigger>
               <TabsTrigger value="timeline">Timeline</TabsTrigger>
+              <TabsTrigger value="recap">Rückblick</TabsTrigger>
+              <TabsTrigger value="collections">Sammlungen</TabsTrigger>
             </TabsList>
           ) : null}
           {tab === "album" ? (
@@ -368,6 +373,12 @@ export function MemoriesPage() {
               </TabsContent>
               <TabsContent value="timeline">
                 <Timeline memories={data} onOpen={(id) => setOpen(id)} />
+              </TabsContent>
+              <TabsContent value="recap">
+                <Recap memories={data} onOpen={(id) => setOpen(id)} />
+              </TabsContent>
+              <TabsContent value="collections">
+                <Collections memories={data} onOpen={(id) => setOpen(id)} />
               </TabsContent>
             </>
           )}

@@ -820,6 +820,23 @@ const { data: conv } = await A.c.from("conversations").select("id").eq("is_defau
     check("today picks: not for strangers", !!anonPicks.error);
     psql("delete from public.compliments; delete from public.today_prefs");
   }
+  // Our Moments: collections
+  {
+    const m = await A.c.from("memories").insert({ title: "Testmoment", happened_on: "2025-11-30" }).select().single();
+    const col = await A.c.from("memory_collections").insert({ name: "Sommer", emoji: "☀️" }).select().single();
+    check("collections: created", !col.error, col.error?.message);
+    const add = await L.c.from("memory_collection_items").insert({ collection_id: col.data.id, memory_id: m.data.id });
+    check("collections: partner adds a memory", !add.error, add.error?.message);
+    const asOther = await L.c.from("memory_collection_items").insert({ collection_id: col.data.id, memory_id: m.data.id, added_by: A.id });
+    check("collections: cannot add in someone else's name", !!asOther.error);
+    const fake = await A.c.from("memory_collections").insert({ name: "x", created_by: L.id });
+    check("collections: cannot create as partner", !!fake.error);
+    const anonRead = await client().from("memory_collections").select("id");
+    check("collections: strangers see nothing", (anonRead.data ?? []).length === 0);
+    const blank = await A.c.from("memory_collections").insert({ name: "  " });
+    check("collections: need a name", !!blank.error);
+    psql("delete from public.memory_collections; delete from public.memories where title = 'Testmoment'");
+  }
   // Voice postcards
   {
     psql("delete from public.voice_notes");

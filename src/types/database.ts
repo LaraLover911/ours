@@ -905,6 +905,58 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"memory_collection_items": {
+                  Row: {
+                    "added_at": string,"added_by": string,"collection_id": string,"memory_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "added_at"?: string,"added_by"?: string,"collection_id": string,"memory_id": string
+                  }
+                  Update: {
+                    "added_at"?: string,"added_by"?: string,"collection_id"?: string,"memory_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "memory_collection_items_added_by_fkey"
+      columns: ["added_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "memory_collection_items_collection_id_fkey"
+      columns: ["collection_id"]
+isOneToOne: false
+      referencedRelation: "memory_collections"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "memory_collection_items_memory_id_fkey"
+      columns: ["memory_id"]
+isOneToOne: false
+      referencedRelation: "memories"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"memory_collections": {
+                  Row: {
+                    "created_at": string,"created_by": string,"emoji": string | null,"id": string,"name": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string,"emoji"?: string | null,"id"?: string,"name": string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string,"emoji"?: string | null,"id"?: string,"name"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "memory_collections_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"memory_comments": {
                   Row: {
                     "author_id": string,"body": string,"created_at": string,"id": string,"memory_id": string
