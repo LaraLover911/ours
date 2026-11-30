@@ -3,13 +3,9 @@
 import * as React from "react";
 import { useApp } from "@/components/providers/app-provider";
 
-/**
- * Re-runs `refetch` whenever one of the given tables changes (RLS applies to the stream).
- * `key` only names the channel; the subscription always follows `tables`.
- */
+/** Re-runs `refetch` whenever one of the given tables changes (RLS applies to the stream). */
 export function useRealtimeRefetch(tables: string[], refetch: () => void, key = tables.join(",")) {
   const { supabase } = useApp();
-  const list = tables.join(",");
   const ref = React.useRef(refetch);
   React.useEffect(() => {
     ref.current = refetch;
@@ -22,7 +18,7 @@ export function useRealtimeRefetch(tables: string[], refetch: () => void, key = 
       timer = window.setTimeout(() => ref.current(), 150);
     };
     let channel = supabase.channel(`ours:rt:${key}:${Math.random().toString(36).slice(2, 8)}`);
-    for (const table of list.split(",")) {
+    for (const table of key.split(",")) {
       channel = channel.on("postgres_changes", { event: "*", schema: "public", table }, trigger);
     }
     channel.subscribe();
@@ -33,5 +29,5 @@ export function useRealtimeRefetch(tables: string[], refetch: () => void, key = 
       document.removeEventListener("visibilitychange", onFocus);
       void supabase.removeChannel(channel);
     };
-  }, [supabase, key, list]);
+  }, [supabase, key]);
 }

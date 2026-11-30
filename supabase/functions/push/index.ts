@@ -32,7 +32,7 @@ const CORS = {
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 
 type Config = { function_url: string | null; webhook_secret: string; vapid_public: string; vapid_private: string; vapid_subject: string | null };
-type Category = "chat" | "call" | "letter" | "game" | "memory" | "daily_question" | "events" | "surprise" | "affection";
+type Category = "chat" | "call" | "letter" | "game" | "memory" | "daily_question" | "events" | "surprise";
 type Note = { title: string; body: string; url: string; tag: string; category: Category; ttl?: number; urgency?: "high" | "normal" | "low"; requireInteraction?: boolean; kind?: string };
 
 async function config(origin?: string | null): Promise<Config> {
@@ -66,42 +66,9 @@ async function members() {
   return (data ?? []) as { id: string; display_name: string }[];
 }
 
-type Prefs = { categories: Record<string, boolean>; previews: boolean; quietFrom: string | null; quietTo: string | null; quietCalls: boolean; affectionMax: number };
-
-async function prefsFor(userId: string): Promise<Prefs> {
-  const { data } = await admin.from("notification_prefs").select("categories, previews, quiet_from, quiet_to, quiet_calls, affection_max").eq("user_id", userId).maybeSingle();
-  return {
-    categories: (data?.categories ?? {}) as Record<string, boolean>,
-    previews: data?.previews ?? true,
-    quietFrom: data?.quiet_from ?? null,
-    quietTo: data?.quiet_to ?? null,
-    quietCalls: data?.quiet_calls ?? true,
-    affectionMax: data?.affection_max ?? 10,
-  };
-}
-
-/** Minutes since midnight in Berlin, the time zone ours. lives in. */
-function berlinMinutes(at = new Date()) {
-  const [h, m] = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(at).split(":").map(Number);
-  return h * 60 + m;
-}
-const toMinutes = (t: string) => {
-  const [h, m] = t.split(":").map(Number);
-  return h * 60 + m;
-};
-
-/** Quiet hours may run over midnight (22:00–07:30). Calls can be let through. */
-function isQuiet(prefs: Pick<Prefs, "quietFrom" | "quietTo" | "quietCalls">, category: Category, at = new Date()) {
-  if (!prefs.quietFrom || !prefs.quietTo) return false;
-  if (category === "call" && prefs.quietCalls) return false;
-  const now = berlinMinutes(at);
-  const from = toMinutes(prefs.quietFrom);
-  const to = toMinutes(prefs.quietTo);
-  return from < to ? now >= from && now < to : now >= from || now < to;
-}
-
-function allowed(prefs: Prefs, category: Category) {
-  return prefs.categories[category] !== false && !isQuiet(prefs, category);
+async function prefsFor(userId: string) {
+  const { data } = await admin.from("notification_prefs").select("categories, previews").eq("user_id", userId).maybeSingle();
+  return { categories: (data?.categories ?? {}) as Record<string, boolean>, previews: data?.previews ?? true };
 }
 
 async function firstTime(key: string) {
@@ -144,7 +111,7 @@ async function notifyPartnerOf(cfg: Config, actor: string, eventKey: string, bui
     if (p.id === actor) continue; // never notify yourself
     const prefs = await prefsFor(p.id);
     const note = build(sender?.display_name ?? "Dein Schatz", prefs.previews);
-    if (!note || !allowed(prefs, note.category)) continue;
+    if (!note || prefs.categories[note.category] === false) continue;
     if (!(await firstTime(`${eventKey}:${p.id}`))) continue;
     sent.push(await deliver(cfg, p.id, note));
   }
@@ -293,40 +260,11 @@ async function handleEvent(cfg: Config, type: string, id: string) {
       const out: unknown[] = [];
       for (const p of await members()) {
         const prefs = await prefsFor(p.id);
-        if (!allowed(prefs, "events")) continue;
+        if (prefs.categories.events === false) continue;
         if (!(await firstTime(`reminder:${id}:${p.id}`))) continue;
         out.push(await deliver(cfg, p.id, { title: r.title, body: r.kind === "countdown" ? "Der Countdown ist abgelaufen ♡" : "ours. ♡", url, tag: `reminder-${id}`, category: "events" }));
       }
       return out;
-    }
-    case "affection": {
-      const { data: a } = await admin.from("affection_pings").select("id, sender_id, recipient_id, kind").eq("id", id).single();
-      if (!a) return [];
-      const prefs = await prefsFor(a.recipient_id);
-      if (!allowed(prefs, "affection")) return [];
-      // Each of you sets how many of these may reach the lock screen in 24 hours.
-      const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
-      const { count } = await admin.from("affection_pings").select("id", { count: "exact", head: true }).eq("recipient_id", a.recipient_id).gte("created_at", since);
-      if ((count ?? 0) > prefs.affectionMax) return [];
-      const words: Record<string, string> = {
-        miss: "🥺 vermisst dich",
-        hug: "🤗 hat dich umarmt",
-        kiss: "😘 hat dir einen Kuss geschickt",
-        thinking: "💭 denkt gerade an dich",
-        morning: "☀️ wünscht dir einen guten Morgen",
-        night: "🌙 wünscht dir eine gute Nacht",
-        love: "💗 schickt dir Liebe",
-      };
-      // A burst of taps becomes one notification per two minutes.
-      const window = Math.floor(Date.now() / 120_000);
-      return notifyPartnerOf(cfg, a.sender_id, `affection:${window}`, (name) => ({
-        title: name,
-        body: words[a.kind] ?? "denkt an dich",
-        url: "/",
-        tag: "affection",
-        category: "affection",
-        ttl: 60 * 60 * 6,
-      }));
     }
     case "daily_question": {
       const day = id;
@@ -334,7 +272,7 @@ async function handleEvent(cfg: Config, type: string, id: string) {
       const out: unknown[] = [];
       for (const p of people) {
         const prefs = await prefsFor(p.id);
-        if (!allowed(prefs, "daily_question")) continue;
+        if (prefs.categories.daily_question === false) continue;
         const { count } = await admin.from("question_answers").select("id", { count: "exact", head: true }).eq("user_id", p.id).eq("day", day);
         if (count) continue;
         if (!(await firstTime(`daily_question:${day}:${p.id}`))) continue;

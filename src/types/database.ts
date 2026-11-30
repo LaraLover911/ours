@@ -43,32 +43,6 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"affection_pings": {
-                  Row: {
-                    "created_at": string,"id": string,"kind": string,"reacted_at": string | null,"reaction": string | null,"recipient_id": string,"sender_id": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "created_at"?: string,"id"?: string,"kind": string,"reacted_at"?: string | null,"reaction"?: string | null,"recipient_id": string,"sender_id": string
-                  }
-                  Update: {
-                    "created_at"?: string,"id"?: string,"kind"?: string,"reacted_at"?: string | null,"reaction"?: string | null,"recipient_id"?: string,"sender_id"?: string
-                  }
-                  Relationships: [
-                    {
-      foreignKeyName: "affection_pings_recipient_id_fkey"
-      columns: ["recipient_id"]
-isOneToOne: false
-      referencedRelation: "profiles"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "affection_pings_sender_id_fkey"
-      columns: ["sender_id"]
-isOneToOne: false
-      referencedRelation: "profiles"
-      referencedColumns: ["id"]
-    }
-                  ]
                 },"calendar_events": {
                   Row: {
                     "all_day": boolean,"color": string,"created_at": string,"created_by": string,"ends_at": string | null,"id": string,"location": string | null,"note": string | null,"starts_at": string,"title": string,"updated_at": string
@@ -196,32 +170,6 @@ isOneToOne: false
                     {
       foreignKeyName: "clips_author_id_fkey"
       columns: ["author_id"]
-isOneToOne: false
-      referencedRelation: "profiles"
-      referencedColumns: ["id"]
-    }
-                  ]
-                },"compliments": {
-                  Row: {
-                    "author_id": string,"body": string,"created_at": string,"id": string,"is_favorite": boolean,"recipient_id": string,"shown_on": string | null
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "author_id"?: string,"body": string,"created_at"?: string,"id"?: string,"is_favorite"?: boolean,"recipient_id": string,"shown_on"?: string | null
-                  }
-                  Update: {
-                    "author_id"?: string,"body"?: string,"created_at"?: string,"id"?: string,"is_favorite"?: boolean,"recipient_id"?: string,"shown_on"?: string | null
-                  }
-                  Relationships: [
-                    {
-      foreignKeyName: "compliments_author_id_fkey"
-      columns: ["author_id"]
-isOneToOne: false
-      referencedRelation: "profiles"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "compliments_recipient_id_fkey"
-      columns: ["recipient_id"]
 isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]
@@ -1037,14 +985,14 @@ isOneToOne: false
                   ]
                 },"notification_prefs": {
                   Row: {
-                    "affection_max": number,"categories": NonNullable<Json>,"previews": boolean,"quiet_calls": boolean,"quiet_from": string | null,"quiet_to": string | null,"updated_at": string,"user_id": string
+                    "categories": NonNullable<Json>,"previews": boolean,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "affection_max"?: number,"categories"?: NonNullable<Json>,"previews"?: boolean,"quiet_calls"?: boolean,"quiet_from"?: string | null,"quiet_to"?: string | null,"updated_at"?: string,"user_id"?: string
+                    "categories"?: NonNullable<Json>,"previews"?: boolean,"updated_at"?: string,"user_id"?: string
                   }
                   Update: {
-                    "affection_max"?: number,"categories"?: NonNullable<Json>,"previews"?: boolean,"quiet_calls"?: boolean,"quiet_from"?: string | null,"quiet_to"?: string | null,"updated_at"?: string,"user_id"?: string
+                    "categories"?: NonNullable<Json>,"previews"?: boolean,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -1585,26 +1533,6 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"today_prefs": {
-                  Row: {
-                    "enabled": boolean,"hidden": (string)[],"updated_at": string,"user_id": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "enabled"?: boolean,"hidden"?: (string)[],"updated_at"?: string,"user_id"?: string
-                  }
-                  Update: {
-                    "enabled"?: boolean,"hidden"?: (string)[],"updated_at"?: string,"user_id"?: string
-                  }
-                  Relationships: [
-                    {
-      foreignKeyName: "today_prefs_user_id_fkey"
-      columns: ["user_id"]
-isOneToOne: true
-      referencedRelation: "profiles"
-      referencedColumns: ["id"]
-    }
-                  ]
                 },"uploads": {
                   Row: {
                     "area": string,"bucket": string,"created_at": string,"id": string,"mime_type": string,"owner_id": string,"path": string,"size_bytes": number
@@ -1816,9 +1744,6 @@ isOneToOne: false
                            },
 "chess_targets":
 { Args: { "b": string,"castling": string,"ep": number,"fsq": number }; Returns: (number)[]
-                           },
-"compliment_today":
-{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "couple_daily":
 { Args: Record<PropertyKey, never>; Returns: number
@@ -2364,9 +2289,6 @@ isOneToOne: false
               "answered_at": string,"user_id": string
             }[]
                            },
-"react_affection":
-{ Args: { "p_id": string,"p_reaction"?: string }; Returns: undefined
-                           },
 "sealed_letters":
 { Args: Record<PropertyKey, never>; Returns: {
               "author_id": string,"category": string,"created_at": string,"id": string,"open_at": string,"recipient_id": string
@@ -2377,30 +2299,11 @@ isOneToOne: false
               "author_id": string,"created_at": string,"id": string,"kind": string,"reveal_at": string,"wrap": string
             }[]
                            },
-"send_affection":
-{ Args: { "p_kind": string }; Returns: {
-              "created_at": string,
-"id": string,
-"kind": string,
-"reacted_at": string | null,
-"reaction": string | null,
-"recipient_id": string,
-"sender_id": string
-            }
-                          SetofOptions: {
-        from: "*"
-        to: "affection_pings"
-        isOneToOne: true
-        isSetofReturn: false
-      } },
 "snap_deletable":
 { Args: { "p_name": string }; Returns: boolean
                            },
 "spotify_save":
 { Args: { "p_name": string,"p_product": string,"p_user": string }; Returns: undefined
-                           },
-"today_picks":
-{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "unread_counts":
 { Args: Record<PropertyKey, never>; Returns: {

@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Bell, BellOff, Gamepad2, HandHeart, Heart, Images, Moon, Mail, MessageCircleHeart, MessageCircleQuestion, Phone, Send, Smartphone, Trash2, CalendarHeart } from "lucide-react";
+import { Bell, BellOff, Gamepad2, Heart, Images, Mail, MessageCircleHeart, MessageCircleQuestion, Phone, Send, Smartphone, Trash2, CalendarHeart } from "lucide-react";
 import { toast } from "sonner";
 import { useApp } from "@/components/providers/app-provider";
 import { PageContainer } from "@/components/navigation/app-shell";
@@ -25,12 +25,10 @@ const CATEGORIES: { id: string; label: string; hint: string; icon: React.Compone
   { id: "daily_question", label: "Frage des Tages", hint: "Um 10 Uhr und wenn dein Schatz geantwortet hat", icon: MessageCircleQuestion },
   { id: "events", label: "Dates & Termine", hint: "Neue Date-Ideen und gemeinsame Termine", icon: CalendarHeart },
   { id: "surprise", label: "Überraschungen", hint: "Wenn dir jemand etwas im Studio schickt", icon: Heart },
-  { id: "affection", label: "Kleine Grüße", hint: "Umarmung, Kuss, Ich vermisse dich. Viele Grüße kurz hintereinander werden zu einer Mitteilung", icon: HandHeart },
 ];
 
-type Prefs = { categories: Record<string, boolean>; previews: boolean; quiet_from: string | null; quiet_to: string | null; quiet_calls: boolean; affection_max: number };
-const DEFAULT_PREFS: Prefs = { categories: Object.fromEntries(CATEGORIES.map((c) => [c.id, true])), previews: true, quiet_from: null, quiet_to: null, quiet_calls: true, affection_max: 10 };
-const hhmm = (t: string | null) => (t ? t.slice(0, 5) : null);
+type Prefs = { categories: Record<string, boolean>; previews: boolean };
+const DEFAULT_PREFS: Prefs = { categories: Object.fromEntries(CATEGORIES.map((c) => [c.id, true])), previews: true };
 
 const noop = () => () => {};
 
@@ -46,11 +44,9 @@ export function NotificationsPage() {
   const prefsQ = useQuery(async () => {
     const res = await supabase.from("notification_prefs").select("*").eq("user_id", me.id).maybeSingle();
     if (res.error) throw res.error;
-    return res.data
-      ? { categories: res.data.categories as Record<string, boolean>, previews: res.data.previews, quiet_from: hhmm(res.data.quiet_from), quiet_to: hhmm(res.data.quiet_to), quiet_calls: res.data.quiet_calls, affection_max: res.data.affection_max }
-      : null;
+    return res.data ? { categories: res.data.categories as Record<string, boolean>, previews: res.data.previews } : null;
   }, [supabase, me.id]);
-  const current: Prefs = prefs ?? (prefsQ.data ? { ...prefsQ.data, categories: { ...DEFAULT_PREFS.categories, ...prefsQ.data.categories } } : DEFAULT_PREFS);
+  const current: Prefs = prefs ?? (prefsQ.data ? { categories: { ...DEFAULT_PREFS.categories, ...prefsQ.data.categories }, previews: prefsQ.data.previews } : DEFAULT_PREFS);
 
   React.useEffect(() => {
     void currentSubscription().then((s) => setEndpoint(s?.endpoint ?? null));
@@ -59,16 +55,7 @@ export function NotificationsPage() {
 
   async function savePrefs(next: Prefs) {
     setPrefs(next);
-    const { error } = await supabase.from("notification_prefs").upsert({
-      user_id: me.id,
-      categories: next.categories,
-      previews: next.previews,
-      quiet_from: next.quiet_from,
-      quiet_to: next.quiet_to,
-      quiet_calls: next.quiet_calls,
-      affection_max: next.affection_max,
-      updated_at: new Date().toISOString(),
-    });
+    const { error } = await supabase.from("notification_prefs").upsert({ user_id: me.id, categories: next.categories, previews: next.previews, updated_at: new Date().toISOString() });
     if (error) toast.error(errorMessage(error));
   }
 
@@ -201,77 +188,6 @@ export function NotificationsPage() {
             </li>
           </ul>
         )}
-      </section>
-
-      <section className="card-surface mt-5 p-5 sm:p-7">
-        <h2 className="font-display text-3xl leading-tight">Ruhe und Limits</h2>
-        <p className="mt-1 text-[14px] text-muted-foreground">Nach Berliner Zeit. In der App siehst du trotzdem alles.</p>
-        <ul className="mt-4 divide-y divide-border">
-          <li className="flex flex-wrap items-center gap-3 py-3">
-            <Moon className="size-5 shrink-0 text-primary" />
-            <div className="min-w-0 flex-1">
-              <p className="text-[15px] font-medium">Ruhezeiten</p>
-              <p className="text-[13px] text-muted-foreground">Keine Mitteilungen in diesem Zeitraum</p>
-            </div>
-            <Switch
-              checked={!!current.quiet_from}
-              onCheckedChange={(v) => void savePrefs({ ...current, quiet_from: v ? "22:00" : null, quiet_to: v ? "07:30" : null })}
-              aria-label="Ruhezeiten"
-            />
-            {current.quiet_from && current.quiet_to ? (
-              <div className="flex w-full items-center gap-2 pl-8 text-[14px]">
-                <label className="sr-only" htmlFor="quiet-from">Ruhe ab</label>
-                <input
-                  id="quiet-from"
-                  type="time"
-                  value={current.quiet_from}
-                  onChange={(e) => e.target.value && e.target.value !== current.quiet_to && void savePrefs({ ...current, quiet_from: e.target.value })}
-                  className="h-10 rounded-xl border border-border bg-card px-3 tabular-nums"
-                />
-                <span className="text-muted-foreground">bis</span>
-                <label className="sr-only" htmlFor="quiet-to">Ruhe bis</label>
-                <input
-                  id="quiet-to"
-                  type="time"
-                  value={current.quiet_to}
-                  onChange={(e) => e.target.value && e.target.value !== current.quiet_from && void savePrefs({ ...current, quiet_to: e.target.value })}
-                  className="h-10 rounded-xl border border-border bg-card px-3 tabular-nums"
-                />
-              </div>
-            ) : null}
-          </li>
-          {current.quiet_from ? (
-            <li className="flex items-center gap-3 py-3">
-              <Phone className="size-5 shrink-0 text-muted-foreground" />
-              <div className="min-w-0 flex-1">
-                <p className="text-[15px] font-medium">Anrufe trotzdem durchlassen</p>
-                <p className="text-[13px] text-muted-foreground">Damit du einen Anruf deines Schatzes nie verpasst</p>
-              </div>
-              <Switch checked={current.quiet_calls} onCheckedChange={(v) => void savePrefs({ ...current, quiet_calls: v })} aria-label="Anrufe trotzdem durchlassen" />
-            </li>
-          ) : null}
-          <li className="flex flex-wrap items-center gap-3 py-3">
-            <HandHeart className="size-5 shrink-0 text-primary" />
-            <div className="min-w-0 flex-1">
-              <p className="text-[15px] font-medium">Grüße als Mitteilung</p>
-              <p className="text-[13px] text-muted-foreground">Höchstens so viele in 24 Stunden, danach nur noch in der App</p>
-            </div>
-            <div className="flex items-center gap-1" role="radiogroup" aria-label="Grüße als Mitteilung">
-              {[0, 3, 10, 25].map((n) => (
-                <button
-                  key={n}
-                  type="button"
-                  role="radio"
-                  aria-checked={current.affection_max === n}
-                  onClick={() => void savePrefs({ ...current, affection_max: n })}
-                  className={`h-9 min-w-11 rounded-full px-3 text-[13.5px] font-medium tabular-nums transition-colors ${current.affection_max === n ? "bg-primary text-primary-foreground" : "bg-muted text-foreground hover:bg-primary-soft"}`}
-                >
-                  {n === 0 ? "keine" : n}
-                </button>
-              ))}
-            </div>
-          </li>
-        </ul>
       </section>
 
       <section className="card-surface mt-5 p-5 sm:p-7">

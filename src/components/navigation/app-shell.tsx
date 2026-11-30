@@ -6,7 +6,6 @@ import { usePathname, useRouter } from "next/navigation";
 import { motion } from "motion/react";
 import { CallProvider } from "@/components/call/call-provider";
 import { PopDelivery } from "@/components/pops/pop-delivery";
-import { AffectionReceiver } from "@/components/today/affection";
 import { PushBootstrap } from "@/components/notifications/push-bootstrap";
 import { LogOut, MoreHorizontal } from "lucide-react";
 import { useApp } from "@/components/providers/app-provider";
@@ -284,7 +283,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <MobileNav hidden={inConversation} />
     </div>
     <PopDelivery />
-    <AffectionReceiver />
         <PushBootstrap />
     </CallProvider>
   );

@@ -25,7 +25,6 @@ import { DashboardTopBar, Hero } from "./hero";
 import { LoveCounter, SetStartDate } from "./love-counter";
 import { StatusCards } from "./status-cards";
 import { HiddenSurprises } from "@/components/surprises/hidden-surprises";
-import { Today, useTodayPrefs } from "@/components/today/today";
 import type { Message } from "@/types/app";
 
 function Card({ children, className, href, label }: { children: React.ReactNode; className?: string; href?: string; label?: string }) {
@@ -199,24 +198,12 @@ export function Dashboard() {
   const partnerAnswered = data?.progress.some((p) => p.user_id === partner?.id);
   const partnerTyping = data?.convId ? typing[data.convId] : undefined;
   const memoryCover = data?.memory?.memory_media?.slice().sort((a, b) => a.position - b.position).find((m) => m.kind === "image");
-  const today = useTodayPrefs();
-  // The question lives in "Heute"; if that is hidden, it stays in the grid below.
-  const questionInToday = !!today.prefs?.enabled && !today.prefs.hidden.includes("question");
 
   return (
     <PageContainer>
       <DashboardTopBar />
       <Hero />
       <HiddenSurprises />
-      {today.prefs ? (
-        <Today
-          prefs={today.prefs}
-          save={today.save}
-          question={{ question: data?.question?.question ?? null, iAnswered: !!iAnswered, partnerAnswered: !!partnerAnswered, loading }}
-        />
-      ) : (
-        <Skeleton className="mt-10 h-72 rounded-[var(--radius-xl)] md:mt-14" />
-      )}
 
       <Reveal className="mt-10 grid gap-4 md:mt-14 md:grid-cols-6" stagger={0.07}>
         <div className="md:col-span-6">
@@ -295,8 +282,7 @@ export function Dashboard() {
           </Card>
         </div>
 
-        {/* Question (only when "Heute" does not show it) */}
-        {questionInToday ? null : (
+        {/* Question */}
         <div className="md:col-span-4">
           <Card href="/questions" label="Frage des Tages" className="bg-charcoal text-cream [--muted-foreground:#c9bcc2] dark:bg-card">
             <p className="eyebrow flex items-center gap-2 !text-dusty-rose"><MessageCircleQuestion className="size-3.5" /> today&apos;s question</p>
@@ -307,10 +293,9 @@ export function Dashboard() {
             </div>
           </Card>
         </div>
-        )}
 
         {/* Sealed letters & surprises */}
-        <div className={questionInToday ? "md:col-span-6" : "md:col-span-2"}>
+        <div className="md:col-span-2">
           <Card href="/letters" label="Briefe">
             <p className="eyebrow flex items-center gap-2"><Mail className="size-3.5" /> waiting for you</p>
             <div className="mt-4 flex items-baseline gap-3">
