@@ -133,9 +133,14 @@ export function useVoiceRecorder() {
   return { supported, state, elapsed, level, start, stop, cancel };
 }
 
-export function VoicePlayer({ path, duration, waveform, mine }: { path: string; duration?: number; waveform?: number[]; mine?: boolean }) {
+export function VoicePlayer({ path, duration, waveform, mine, rate = 1, className }: { path: string; duration?: number; waveform?: number[]; mine?: boolean; rate?: number; className?: string }) {
   const url = useSignedUrl(path);
   const audio = React.useRef<HTMLAudioElement>(null);
+  React.useEffect(() => {
+    if (!audio.current) return;
+    audio.current.defaultPlaybackRate = rate;
+    audio.current.playbackRate = rate;
+  }, [rate, url]);
   const [playing, setPlaying] = React.useState(false);
   const [progress, setProgress] = React.useState(0);
   const [time, setTime] = React.useState(0);
@@ -152,7 +157,7 @@ export function VoicePlayer({ path, duration, waveform, mine }: { path: string; 
   };
 
   return (
-    <div className="flex w-[15rem] max-w-full items-center gap-3 py-1 sm:w-[17rem]">
+    <div className={cn("flex w-[15rem] max-w-full items-center gap-3 py-1 sm:w-[17rem]", className)}>
       <button
         type="button"
         onClick={toggle}

@@ -820,6 +820,25 @@ const { data: conv } = await A.c.from("conversations").select("id").eq("is_defau
     check("today picks: not for strangers", !!anonPicks.error);
     psql("delete from public.compliments; delete from public.today_prefs");
   }
+  // Voice postcards
+  {
+    psql("delete from public.voice_notes");
+    const card = await A.c.from("voice_notes").insert({ recipient_id: L.id, path: `${A.id}/voice/pc.webm`, duration_ms: 5000, template: "night", listened_at: new Date().toISOString() }).select().single();
+    check("postcard: sent with a template", !card.error && card.data.template === "night", card.error?.message);
+    check("postcard: cannot be sent as already heard", card.data?.listened_at === null);
+    const badTpl = await A.c.from("voice_notes").insert({ recipient_id: L.id, path: `${A.id}/voice/x.webm`, duration_ms: 5000, template: "nope" });
+    check("postcard: only known templates", !!badTpl.error);
+    const memo = await A.c.from("voice_notes").insert({ recipient_id: null, path: `${A.id}/private/voice/pm.webm`, duration_ms: 3000 }).select().single();
+    const favL = await L.c.from("voice_favorites").insert({ note_id: card.data.id });
+    check("postcard: recipient marks a favorite", !favL.error, favL.error?.message);
+    const favA = await A.c.from("voice_favorites").insert({ note_id: card.data.id });
+    check("postcard: author marks own favorite too", !favA.error, favA.error?.message);
+    const seeFav = await A.c.from("voice_favorites").select("user_id");
+    check("postcard: favorites stay personal", (seeFav.data ?? []).length === 1 && seeFav.data[0].user_id === A.id);
+    const sneak = await L.c.from("voice_favorites").insert({ note_id: memo.data.id });
+    check("postcard: cannot favorite a private memo of the partner", !!sneak.error);
+    psql("delete from public.voice_notes");
+  }
   // Daily Drop
   {
     psql("delete from public.surprises");

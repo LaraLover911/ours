@@ -1625,16 +1625,42 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"voice_notes": {
+                },"voice_favorites": {
                   Row: {
-                    "author_id": string,"created_at": string,"duration_ms": number,"id": string,"listened_at": string | null,"path": string,"recipient_id": string | null,"title": string | null,"waveform": (number)[]
+                    "created_at": string,"note_id": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "author_id"?: string,"created_at"?: string,"duration_ms": number,"id"?: string,"listened_at"?: string | null,"path": string,"recipient_id"?: string | null,"title"?: string | null,"waveform"?: (number)[]
+                    "created_at"?: string,"note_id": string,"user_id"?: string
                   }
                   Update: {
-                    "author_id"?: string,"created_at"?: string,"duration_ms"?: number,"id"?: string,"listened_at"?: string | null,"path"?: string,"recipient_id"?: string | null,"title"?: string | null,"waveform"?: (number)[]
+                    "created_at"?: string,"note_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "voice_favorites_note_id_fkey"
+      columns: ["note_id"]
+isOneToOne: false
+      referencedRelation: "voice_notes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "voice_favorites_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"voice_notes": {
+                  Row: {
+                    "author_id": string,"created_at": string,"duration_ms": number,"id": string,"listened_at": string | null,"path": string,"recipient_id": string | null,"template": string | null,"title": string | null,"waveform": (number)[]
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "author_id"?: string,"created_at"?: string,"duration_ms": number,"id"?: string,"listened_at"?: string | null,"path": string,"recipient_id"?: string | null,"template"?: string | null,"title"?: string | null,"waveform"?: (number)[]
+                  }
+                  Update: {
+                    "author_id"?: string,"created_at"?: string,"duration_ms"?: number,"id"?: string,"listened_at"?: string | null,"path"?: string,"recipient_id"?: string | null,"template"?: string | null,"title"?: string | null,"waveform"?: (number)[]
                   }
                   Relationships: [
                     {
