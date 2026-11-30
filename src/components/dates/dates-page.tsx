@@ -23,6 +23,7 @@ import { formatDate, formatTime, fromLocalInputValue, toLocalInputValue } from "
 import { errorMessage } from "@/lib/utils/errors";
 import type { DateIdea, DateVote } from "@/types/app";
 import { useNow } from "@/hooks/use-now";
+import { BUDGETS, DURATIONS, DateGenerator, SETTINGS, ideaTags } from "./date-generator";
 
 type IdeaWithVotes = DateIdea & { date_votes: DateVote[] };
 const catOf = (id: string) => DATE_CATEGORIES.find((c) => c.id === id) ?? DATE_CATEGORIES[5];
@@ -54,6 +55,9 @@ export function DateEditor({ open, onOpenChange, idea, preset, onSaved }: { open
               title: title.slice(0, 140),
               description: String(fd.get("description") ?? "").trim() || null,
               category: String(fd.get("category")),
+              setting: (String(fd.get("setting") ?? "") || null) as DateIdea["setting"],
+              budget: fd.get("budget") ? Number(fd.get("budget")) : null,
+              duration: (String(fd.get("duration") ?? "") || null) as DateIdea["duration"],
               status,
               planned_for: planned,
               location: String(fd.get("location") ?? "").trim() || null,
@@ -86,6 +90,24 @@ export function DateEditor({ open, onOpenChange, idea, preset, onSaved }: { open
               <Field label="Status" htmlFor="di-status">
                 <NativeSelect id="di-status" name="status" defaultValue={v.status ?? "idee"}>
                   {DATE_STATUS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+                </NativeSelect>
+              </Field>
+              <Field label="Drinnen oder draußen?" htmlFor="di-setting">
+                <NativeSelect id="di-setting" name="setting" defaultValue={v.setting ?? ""}>
+                  <option value="">Keine Angabe</option>
+                  {SETTINGS.map((x) => <option key={x.id} value={x.id}>{x.emoji} {x.label}</option>)}
+                </NativeSelect>
+              </Field>
+              <Field label="Budget" htmlFor="di-budget">
+                <NativeSelect id="di-budget" name="budget" defaultValue={v.budget == null ? "" : String(v.budget)}>
+                  <option value="">Keine Angabe</option>
+                  {BUDGETS.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
+                </NativeSelect>
+              </Field>
+              <Field label="Dauer" htmlFor="di-duration">
+                <NativeSelect id="di-duration" name="duration" defaultValue={v.duration ?? ""}>
+                  <option value="">Keine Angabe</option>
+                  {DURATIONS.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
                 </NativeSelect>
               </Field>
               <Field label="Wann?" htmlFor="di-when">
@@ -151,6 +173,12 @@ function IdeaCard({ idea, onEdit, onChanged }: { idea: IdeaWithVotes; onEdit: ()
         </button>
       </div>
       {idea.description ? <p className="line-clamp-3 text-sm text-muted-foreground">{idea.description}</p> : null}
+      {ideaTags(idea).length || idea.completed_at ? (
+        <div className="flex flex-wrap gap-1.5">
+          {ideaTags(idea).map((t) => <span key={t} className="rounded-full bg-muted px-2 py-0.5 text-[11.5px] text-muted-foreground">{t}</span>)}
+          {idea.completed_at ? <span className="rounded-full bg-primary-soft px-2 py-0.5 text-[11.5px] text-primary-soft-foreground">erlebt am {formatDate(idea.completed_at, { day: "numeric", month: "short", year: "numeric" })}</span> : null}
+        </div>
+      ) : null}
       <div className="flex flex-wrap gap-x-3 gap-y-1 text-[12.5px] text-muted-foreground">
         {idea.planned_for ? <span className="flex items-center gap-1 text-foreground"><CalendarDays className="size-3.5" /> {formatDate(idea.planned_for, { weekday: "short", day: "numeric", month: "short" })}, {formatTime(idea.planned_for)}</span> : null}
         {idea.location ? <span className="flex items-center gap-1"><MapPin className="size-3.5" /> {idea.location}</span> : null}
@@ -282,6 +310,17 @@ export function DatesPage() {
               </span>
             ))}
           </p>
+        </div>
+      ) : null}
+
+      {data ? (
+        <div className="mb-6">
+          <DateGenerator
+            ideas={data}
+            onPlan={(i) => setEditor({ open: true, idea: { ...i, status: "geplant" } })}
+            onCreate={(preset) => setEditor({ open: true, idea: null, preset })}
+            onChanged={() => void refetch()}
+          />
         </div>
       ) : null}
 

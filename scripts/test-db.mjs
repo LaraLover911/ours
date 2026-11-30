@@ -837,6 +837,22 @@ const { data: conv } = await A.c.from("conversations").select("id").eq("is_defau
     check("collections: need a name", !!blank.error);
     psql("delete from public.memory_collections; delete from public.memories where title = 'Testmoment'");
   }
+  // Date generator
+  {
+    const idea = await A.c.from("date_ideas").insert({ title: "Picknick", setting: "outdoor", budget: 0, duration: "evening" }).select().single();
+    check("dates: tags saved", !idea.error && idea.data.setting === "outdoor" && idea.data.budget === 0, idea.error?.message);
+    const bad = await A.c.from("date_ideas").insert({ title: "x", budget: 9 });
+    check("dates: budget range enforced", !!bad.error);
+    const badSet = await A.c.from("date_ideas").insert({ title: "x", setting: "space" });
+    check("dates: setting values enforced", !!badSet.error);
+    const done = await L.c.from("date_ideas").update({ status: "erledigt", duration: "day" }).eq("id", idea.data.id).select().single();
+    check("dates: completed_at set when done", !done.error && !!done.data.completed_at, done.error?.message);
+    const forge = await L.c.from("date_ideas").update({ completed_at: "2020-01-01T00:00:00Z" }).eq("id", idea.data.id);
+    check("dates: completed_at cannot be forged", !!forge.error);
+    const reopen = await L.c.from("date_ideas").update({ status: "idee" }).eq("id", idea.data.id).select().single();
+    check("dates: reopening clears completed_at", reopen.data?.completed_at === null);
+    psql("delete from public.date_ideas where title = 'Picknick'");
+  }
   // Love Language
   {
     psql("delete from public.love_prefs");

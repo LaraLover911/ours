@@ -375,14 +375,14 @@ isOneToOne: false
                   ]
                 },"date_ideas": {
                   Row: {
-                    "category": string,"created_at": string,"created_by": string,"description": string | null,"id": string,"is_favorite": boolean,"link": string | null,"location": string | null,"planned_for": string | null,"reminder": boolean,"status": string,"title": string,"updated_at": string
+                    "budget": number | null,"category": string,"completed_at": string | null,"created_at": string,"created_by": string,"description": string | null,"duration": string | null,"id": string,"is_favorite": boolean,"link": string | null,"location": string | null,"planned_for": string | null,"reminder": boolean,"setting": string | null,"status": string,"title": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "category"?: string,"created_at"?: string,"created_by"?: string,"description"?: string | null,"id"?: string,"is_favorite"?: boolean,"link"?: string | null,"location"?: string | null,"planned_for"?: string | null,"reminder"?: boolean,"status"?: string,"title": string,"updated_at"?: string
+                    "budget"?: number | null,"category"?: string,"completed_at"?: string | null,"created_at"?: string,"created_by"?: string,"description"?: string | null,"duration"?: string | null,"id"?: string,"is_favorite"?: boolean,"link"?: string | null,"location"?: string | null,"planned_for"?: string | null,"reminder"?: boolean,"setting"?: string | null,"status"?: string,"title": string,"updated_at"?: string
                   }
                   Update: {
-                    "category"?: string,"created_at"?: string,"created_by"?: string,"description"?: string | null,"id"?: string,"is_favorite"?: boolean,"link"?: string | null,"location"?: string | null,"planned_for"?: string | null,"reminder"?: boolean,"status"?: string,"title"?: string,"updated_at"?: string
+                    "budget"?: number | null,"category"?: string,"completed_at"?: string | null,"created_at"?: string,"created_by"?: string,"description"?: string | null,"duration"?: string | null,"id"?: string,"is_favorite"?: boolean,"link"?: string | null,"location"?: string | null,"planned_for"?: string | null,"reminder"?: boolean,"setting"?: string | null,"status"?: string,"title"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
