@@ -237,3 +237,14 @@ begin
     execute format('grant execute on function public.%s to authenticated', f);
   end loop;
 end $$;
+
+-- No TRUNCATE/TRIGGER/REFERENCES for client roles on any table (covers the new ones from 30–32).
+do $$
+declare t record;
+begin
+  for t in select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+           where n.nspname = 'public' and c.relkind in ('r', 'p')
+  loop
+    execute format('revoke truncate, trigger, references on public.%I from anon, authenticated', t.relname);
+  end loop;
+end $$;

@@ -1107,5 +1107,142 @@ const { data: conv } = await A.c.from("conversations").select("id").eq("is_defau
   psql("delete from public.places; delete from public.watch_items; delete from public.shared_notes; delete from public.voice_notes; delete from public.daily_photos; delete from public.wishlist_items; delete from public.time_capsules; delete from public.countdowns; delete from public.couple_reminders; delete from public.challenge_done");
 }
 
+// ---------------------------------------------------------------------------
+// ours. 3: news inbox, reminders, admin rights, chat extras
+{
+  const psql = (q) => execSync(`docker exec supabase_db_ours psql -U postgres -tAqc "${q}"`).toString().trim();
+  psql("delete from public.inbox");
+  // Inbox: a new memory lands in the partner's inbox, not mine
+  const mem = await A.c.from("memories").insert({ title: "Inbox-Test" }).select("id").single();
+  const lIn = await L.c.from("inbox").select("*").eq("ref_id", mem.data.id);
+  const aIn = await A.c.from("inbox").select("*").eq("ref_id", mem.data.id);
+  check("inbox: new memory reaches the partner", lIn.data?.length === 1 && lIn.data[0].area === "memories", JSON.stringify(lIn.error ?? lIn.data?.length));
+  check("inbox: not my own post", (aIn.data ?? []).length === 0);
+  const peek = await A.c.from("inbox").select("id").eq("user_id", L.id);
+  check("inbox: I cannot read the partner's inbox", (peek.data ?? []).length === 0);
+  const counts = await L.c.rpc("inbox_counts");
+  check("inbox: counts per area", (counts.data ?? []).some((r) => r.area === "memories" && Number(r.unseen) >= 1), counts.error?.message);
+  const forge = await L.c.from("inbox").update({ title: "x" }).eq("ref_id", mem.data.id).select();
+  check("inbox: only seen_at is writable", !!forge.error);
+  const fakeRow = await A.c.from("inbox").insert({ user_id: L.id, area: "memories", kind: "new", title: "fake" });
+  check("inbox: clients cannot insert rows", !!fakeRow.error);
+  const seen = await L.c.rpc("inbox_seen", { p_area: "memories" });
+  const after = await L.c.rpc("inbox_counts");
+  check("inbox: visiting an area marks it seen", !seen.error && !(after.data ?? []).some((r) => r.area === "memories"), seen.error?.message);
+  await A.c.from("memories").delete().eq("id", mem.data.id);
+  const badgeAnon = await L.c.rpc("badge_count", { p_user: L.id });
+  check("inbox: badge_count is server-only", !!badgeAnon.error);
+
+  // Reminders: dedupe and daily cap
+  psql("delete from public.inbox; insert into public.notification_prefs (user_id) select id from public.profiles on conflict do nothing; update public.notification_prefs set reminders_max = 3, quiet_from = null, quiet_to = null");
+  psql("insert into public.inbox (user_id, area, kind, title, dedupe_key) select id, 'play', 'reminder', 'x', 'r:test:'||id from public.profiles");
+  const r1 = psql(`select public.reminder_add('${L.id}', null, 'challenge', 'challenge', 'x', 'Test', '/')`);
+  const r2 = psql(`select public.reminder_add('${L.id}', null, 'challenge', 'challenge', 'x', 'Test', '/')`);
+  const n = psql(`select count(*) from public.inbox where user_id='${L.id}' and dedupe_key like 'r:challenge:%'`);
+  check("reminders: the same reminder never comes twice", n === "1", `${r1}/${r2}/${n}`);
+  psql(`update public.notification_prefs set reminders_max = 1 where user_id='${L.id}'`);
+  psql(`select public.reminder_add('${L.id}', null, 'question', 'questions', 'x', 'Test', '/')`);
+  const capped = psql(`select count(*) from public.inbox where user_id='${L.id}' and dedupe_key like 'r:question:%'`);
+  check("reminders: daily limit is respected", capped === "0", capped);
+  psql(`update public.notification_prefs set reminders_max = 3, reminders = reminders || jsonb_build_object('question', false) where user_id='${L.id}'`);
+  psql(`select public.reminder_add('${L.id}', null, 'question', 'questions', 'x', 'Test', '/')`);
+  const off = psql(`select count(*) from public.inbox where user_id='${L.id}' and dedupe_key like 'r:question:%'`);
+  check("reminders: a switched-off kind stays silent", off === "0", off);
+  const tick1 = psql("select public.reminders_tick()");
+  const tick2 = psql("select public.reminders_tick()");
+  check("reminders: a second tick adds nothing new", tick2 === "0", `${tick1} then ${tick2}`);
+  const tickClient = await L.c.rpc("reminders_tick");
+  check("reminders: clients cannot run the tick", !!tickClient.error);
+  psql("delete from public.inbox; update public.notification_prefs set reminders = reminders || jsonb_build_object('question', true)");
+
+  // Admin: only Abdullah, always visible to both
+  const notAdmin = await L.c.rpc("admin_set_right", { p_user: A.id, p_right: "games", p_allowed: false });
+  check("admin: Lara cannot use admin tools", !!notAdmin.error);
+  const lGift = await L.c.rpc("admin_pet_grant", { p_coins: 1000 });
+  check("admin: Lara cannot grant coins", !!lGift.error);
+  const selfRight = await A.c.rpc("admin_set_right", { p_user: A.id, p_right: "games", p_allowed: false });
+  check("admin: cannot take own rights", !!selfRight.error);
+  const bogus = await A.c.rpc("admin_set_right", { p_user: L.id, p_right: "everything", p_allowed: false });
+  check("admin: unknown rights are refused", !!bogus.error);
+  const writeRights = await A.c.from("member_rights").upsert({ user_id: L.id, rights: { games: false } });
+  check("admin: rights table not writable directly", !!writeRights.error);
+  const take = await A.c.rpc("admin_set_right", { p_user: L.id, p_right: "delete_content", p_allowed: false });
+  check("admin: Abdullah can take a right", !take.error, take.error?.message);
+  const lSees = await L.c.from("member_rights").select("rights").eq("user_id", L.id).single();
+  check("admin: Lara sees her rights", lSees.data?.rights?.delete_content === false);
+  const lLog = await L.c.from("admin_log").select("action").order("created_at", { ascending: false }).limit(1);
+  check("admin: Lara sees the admin log", lLog.data?.[0]?.action === "right_off", lLog.data?.[0]?.action);
+  const lNote = await L.c.from("inbox").select("area").eq("area", "admin");
+  check("admin: Lara is told about the change", (lNote.data ?? []).length >= 1);
+  const note = await L.c.from("shared_notes").insert({ title: "Rechte-Test", body: "" }).select("id").single();
+  const del = await L.c.from("shared_notes").delete().eq("id", note.data?.id).select();
+  check("admin: a taken right is enforced server-side", !!del.error || (del.data ?? []).length === 0, del.error?.message);
+  await A.c.rpc("admin_set_right", { p_user: L.id, p_right: "delete_content", p_allowed: true });
+  const del2 = await L.c.from("shared_notes").delete().eq("id", note.data?.id).select();
+  check("admin: giving it back works", !del2.error && del2.data?.length === 1, del2.error?.message);
+  const coinsBefore = Number(psql("select coins from public.pets limit 1"));
+  const gift = await A.c.rpc("admin_pet_grant", { p_coins: 50, p_xp: 0 });
+  const coinsAfter = Number(psql("select coins from public.pets limit 1"));
+  check("admin: coins for Mochi", !gift.error && coinsAfter === coinsBefore + 50, gift.error?.message ?? `${coinsBefore}→${coinsAfter}`);
+  const tooMuch = await A.c.rpc("admin_pet_grant", { p_coins: 10000000 });
+  check("admin: coin gifts are capped", !!tooMuch.error);
+  const ann = await A.c.rpc("admin_announce", { p_body: "Test-Ansage", p_hours: 1, p_push: false });
+  const lAnn = await L.c.from("announcements").select("body").eq("id", ann.data);
+  check("admin: announcement visible to Lara", !ann.error && lAnn.data?.[0]?.body === "Test-Ansage", ann.error?.message);
+  await A.c.rpc("admin_announce_end", { p_id: ann.data });
+  const ov = await A.c.rpc("admin_overview");
+  check("admin: overview works", !ov.error && !!ov.data, ov.error?.message);
+  const lOv = await L.c.rpc("admin_overview");
+  check("admin: overview admin-only", !!lOv.error);
+  psql("delete from public.inbox; delete from public.announcements; delete from public.member_rights");
+
+  // Chat extras
+  const { data: conv } = await A.c.from("conversations").select("id").eq("is_default", true).single();
+  const msg = await A.c.from("messages").insert({ conversation_id: conv.id, kind: "text", body: "Pin mich" }).select("id").single();
+  const pin = await L.c.rpc("message_pin", { p_id: msg.data.id, p_pin: true });
+  const pinned = await A.c.from("messages").select("pinned_at, pinned_by, edited_at").eq("id", msg.data.id).single();
+  check("chat: either of us can pin", !pin.error && !!pinned.data?.pinned_at && pinned.data.pinned_by === L.id && !pinned.data.edited_at, pin.error?.message);
+  const directPin = await A.c.from("messages").update({ pinned_at: new Date().toISOString() }).eq("id", msg.data.id).select();
+  check("chat: pin column not writable directly", !!directPin.error);
+  const star = await A.c.from("message_stars").insert({ message_id: msg.data.id });
+  const lStars = await L.c.from("message_stars").select("*");
+  check("chat: saved messages are private", !star.error && (lStars.data ?? []).length === 0, star.error?.message);
+  const badPoll = await A.c.from("messages").insert({ conversation_id: conv.id, kind: "poll", body: "Frage?", attachment_meta: { options: ["nur eine"] } });
+  check("chat: poll needs 2+ options", !!badPoll.error);
+  const badPoll2 = await A.c.from("messages").insert({ conversation_id: conv.id, kind: "poll", body: "Frage?", attachment_meta: { options: ["a", 5] } });
+  check("chat: poll options must be text", !!badPoll2.error);
+  const poll = await A.c.from("messages").insert({ conversation_id: conv.id, kind: "poll", body: "Pizza oder Sushi?", attachment_meta: { options: ["Pizza", "Sushi"] } }).select("id").single();
+  check("chat: valid poll is accepted", !poll.error, poll.error?.message);
+  await L.c.rpc("poll_vote", { p_id: poll.data.id, p_option: 0 });
+  await L.c.rpc("poll_vote", { p_id: poll.data.id, p_option: 1 });
+  const votes = await A.c.from("poll_votes").select("option, user_id").eq("message_id", poll.data.id);
+  check("chat: single choice keeps one vote", votes.data?.length === 1 && votes.data[0].option === 1, JSON.stringify(votes.data));
+  const badVote = await L.c.rpc("poll_vote", { p_id: poll.data.id, p_option: 7 });
+  check("chat: vote must be a real option", !!badVote.error);
+  const directVote = await L.c.from("poll_votes").insert({ message_id: poll.data.id, option: 0 });
+  check("chat: votes only through the server", !!directVote.error);
+  const fw = await L.c.rpc("message_forward", { p_id: msg.data.id, p_conversation: conv.id });
+  const fwRow = fw.data ? await L.c.from("messages").select("sender_id, attachment_meta").eq("id", fw.data).single() : { data: null };
+  check("chat: forward keeps origin", !fw.error && fwRow.data?.sender_id === L.id && !!fwRow.data?.attachment_meta?.forwarded_from, fw.error?.message);
+  const fwPoll = await L.c.rpc("message_forward", { p_id: poll.data.id, p_conversation: conv.id });
+  check("chat: polls are not forwarded", !!fwPoll.error);
+  const badSilent = await A.c.from("messages").insert({ conversation_id: conv.id, kind: "text", body: "x", attachment_meta: { silent: "yes" } });
+  check("chat: silent flag is validated", !!badSilent.error);
+  const past = await A.c.from("scheduled_messages").insert({ conversation_id: conv.id, body: "zu spät", send_at: new Date(Date.now() - 60000).toISOString() });
+  check("chat: cannot schedule into the past", !!past.error);
+  const sch = await A.c.from("scheduled_messages").insert({ conversation_id: conv.id, body: "Guten Morgen ♡", send_at: new Date(Date.now() + 120000).toISOString(), silent: true }).select("id").single();
+  const lSch = await L.c.from("scheduled_messages").select("id");
+  check("chat: scheduled messages stay hidden until sent", !sch.error && (lSch.data ?? []).length === 0, sch.error?.message);
+  psql(`update public.scheduled_messages set send_at = now() - interval '1 second' where id='${sch.data.id}'`);
+  const sent = psql("select public.send_scheduled()");
+  const arrived = await L.c.from("messages").select("body, attachment_meta").eq("body", "Guten Morgen ♡");
+  check("chat: scheduled message arrives on time", sent === "1" && arrived.data?.length === 1 && arrived.data[0].attachment_meta.silent === true, sent);
+  const again = psql("select public.send_scheduled()");
+  check("chat: scheduled message is sent once", again === "0", again);
+  const delPinned = await A.c.from("messages").update({ deleted_at: new Date().toISOString() }).eq("id", msg.data.id).select("pinned_at");
+  check("chat: deleting a message unpins it", !delPinned.error && delPinned.data?.[0]?.pinned_at === null, delPinned.error?.message);
+  psql("delete from public.scheduled_messages; delete from public.inbox");
+}
+
 console.log(failures ? `\n${failures} check(s) failed` : "\nAll checks passed ♡");
 process.exit(failures ? 1 : 0);
