@@ -8,6 +8,7 @@ import { CallProvider } from "@/components/call/call-provider";
 import { PopDelivery } from "@/components/pops/pop-delivery";
 import { AffectionReceiver } from "@/components/today/affection";
 import { PushBootstrap } from "@/components/notifications/push-bootstrap";
+import { InboxBell, InboxProvider, areaOfHref, useInbox } from "@/components/notifications/inbox";
 import { LogOut, MoreHorizontal } from "lucide-react";
 import { useApp } from "@/components/providers/app-provider";
 import { Avatar } from "@/components/shared/avatar";
@@ -35,6 +36,7 @@ function UnreadDot({ count, className }: { count: number; className?: string }) 
 function MochiTile({ onNavigate, className }: { onNavigate?: () => void; className?: string }) {
   const pathname = usePathname();
   const active = isActive(pathname, MOCHI_ITEM.href);
+  const { counts } = useInbox();
   return (
     <Link
       href={MOCHI_ITEM.href}
@@ -54,6 +56,7 @@ function MochiTile({ onNavigate, className }: { onNavigate?: () => void; classNa
         <span className="block text-[15px] font-semibold">Mochi</span>
         <span className="block truncate text-[12px] opacity-70">euer Spiel</span>
       </span>
+      <UnreadDot count={counts.pet ?? 0} />
       <span className="rounded-full bg-[#ff6fa0] px-2.5 py-1 text-[12px] font-bold text-white shadow-[inset_0_-2px_0_rgba(0,0,0,.15)]">{active ? "Im Spiel" : "Spielen"}</span>
     </Link>
   );
@@ -77,6 +80,7 @@ function useSignOut() {
 function Sidebar() {
   const pathname = usePathname();
   const { me, partner, partnerOnline, unreadTotal } = useApp();
+  const { counts } = useInbox();
   const signOut = useSignOut();
 
   return (
@@ -85,7 +89,7 @@ function Sidebar() {
         <Link href="/" aria-label="ours. Home">
           <Logo />
         </Link>
-        <span className="rounded-full border border-border px-2 py-0.5 text-[10.5px] text-muted-foreground">a space for two</span>
+        <InboxBell className="-mr-1" />
       </div>
 
       <div className="mt-6 flex items-center gap-3 rounded-2xl border border-border bg-card px-3 py-2.5">
@@ -124,7 +128,7 @@ function Sidebar() {
                       ) : null}
                       <Icon className={cn("relative size-[18px]", active && "text-primary")} />
                       <span className="relative flex-1">{item.label}</span>
-                      {item.href === "/chat" ? <UnreadDot count={unreadTotal} className="relative" /> : null}
+                      <UnreadDot count={item.href === "/chat" ? unreadTotal : (counts[areaOfHref(item.href)] ?? 0)} className="relative" />
                     </Link>
                   </li>
                 );
@@ -149,11 +153,13 @@ function Sidebar() {
 function MobileNav({ hidden }: { hidden: boolean }) {
   const pathname = usePathname();
   const { unreadTotal, me, partner } = useApp();
+  const { counts } = useInbox();
   const [moreOpen, setMoreOpen] = React.useState(false);
   const signOut = useSignOut();
   const primary = NAV_ITEMS.filter((i) => MOBILE_PRIMARY.includes(i.href));
   const more = NAV_ITEMS.filter((i) => !MOBILE_PRIMARY.includes(i.href));
   const moreActive = more.some((i) => isActive(pathname, i.href)) || isActive(pathname, MOCHI_ITEM.href);
+  const moreCount = more.reduce((s, i) => s + (counts[areaOfHref(i.href)] ?? 0), 0) + (counts.pet ?? 0);
 
 
   return (
@@ -178,7 +184,7 @@ function MobileNav({ hidden }: { hidden: boolean }) {
                 >
                   <span className="relative">
                     <Icon className="size-[22px]" strokeWidth={active ? 2.1 : 1.7} />
-                    {item.href === "/chat" ? <UnreadDot count={unreadTotal} className="absolute -top-1.5 -right-2.5" /> : null}
+                    <UnreadDot count={item.href === "/chat" ? unreadTotal : (counts[areaOfHref(item.href)] ?? 0)} className="absolute -top-1.5 -right-2.5" />
                   </span>
                   {item.label}
                   {active ? <motion.span layoutId="tab-dot" className="absolute top-1 size-1 rounded-full bg-primary" /> : null}
@@ -192,7 +198,10 @@ function MobileNav({ hidden }: { hidden: boolean }) {
               className={cn("flex flex-col items-center justify-center gap-1 text-[10.5px] font-medium", moreActive ? "text-primary" : "text-muted-foreground")}
               aria-haspopup="dialog"
             >
-              <MoreHorizontal className="size-[22px]" />
+              <span className="relative">
+                <MoreHorizontal className="size-[22px]" />
+                <UnreadDot count={moreCount} className="absolute -top-1.5 -right-2.5" />
+              </span>
               Mehr
             </button>
           </li>
@@ -202,6 +211,7 @@ function MobileNav({ hidden }: { hidden: boolean }) {
       <Dialog open={moreOpen} onOpenChange={setMoreOpen}>
         <DialogContent variant="sheet">
           <DialogHeader>
+            <InboxBell className="absolute top-3 right-14" />
             <DialogTitle>our little world</DialogTitle>
             <DialogDescription>
               {me.display_name} &amp; {partner?.display_name ?? "…"} ♡
@@ -228,7 +238,10 @@ function MobileNav({ hidden }: { hidden: boolean }) {
                               active && "border-primary/30 bg-primary-soft text-primary-soft-foreground",
                             )}
                           >
-                            <Icon className="size-[22px]" strokeWidth={1.7} />
+                            <span className="relative">
+                              <Icon className="size-[22px]" strokeWidth={1.7} />
+                              <UnreadDot count={counts[areaOfHref(item.href)] ?? 0} className="absolute -top-2 -right-3" />
+                            </span>
                             <span className="w-full truncate">{item.label}</span>
                           </Link>
                         </li>
@@ -258,6 +271,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const fullBleed = pathname.startsWith("/chat") || pathname.startsWith("/clips");
   return (
     <CallProvider>
+    <InboxProvider>
     <div className="flex min-h-dvh">
       {settings.background_image ? (
         <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 opacity-[0.10] blur-[2px] saturate-[0.8] dark:opacity-[0.07]">
@@ -286,6 +300,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <PopDelivery />
     <AffectionReceiver />
         <PushBootstrap />
+    </InboxProvider>
     </CallProvider>
   );
 }

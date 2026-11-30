@@ -13,6 +13,15 @@ self.addEventListener("push", (event) => {
   }
   event.waitUntil(
     (async () => {
+      // The number on the app icon: unread chat + unseen news, counted by the server.
+      if (typeof data.badge === "number" && self.navigator.setAppBadge) {
+        try {
+          if (data.badge > 0) await self.navigator.setAppBadge(data.badge);
+          else await self.navigator.clearAppBadge();
+        } catch {
+          /* not supported here */
+        }
+      }
       const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
       const visible = windows.find((c) => c.visibilityState === "visible" && c.focused);
       // The open app shows chats in-app; no double notification. Calls always ring.
@@ -31,7 +40,9 @@ self.addEventListener("push", (event) => {
         icon: "/icon",
         badge: "/icon",
         data: { url: data.url || "/" },
-        vibrate: data.kind === "call" ? [300, 150, 300, 150, 300] : [80],
+        timestamp: Date.now(),
+        actions: data.kind === "call" ? [] : data.category === "chat" ? [{ action: "reply", title: "Antworten" }, { action: "open", title: "Öffnen" }] : [{ action: "open", title: "Ansehen" }],
+        vibrate: data.kind === "call" ? [300, 150, 300, 150, 300] : data.kind === "reminder" ? [60, 80, 60] : data.category === "chat" || data.category === "affection" ? [120, 60, 120] : [80],
       });
     })(),
   );
@@ -39,7 +50,10 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const url = new URL((event.notification.data && event.notification.data.url) || "/", self.location.origin).href;
+  const target = new URL((event.notification.data && event.notification.data.url) || "/", self.location.origin);
+  // "Antworten" opens the chat with the keyboard ready.
+  if (event.action === "reply") target.searchParams.set("focus", "1");
+  const url = target.href;
   event.waitUntil(
     (async () => {
       const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });

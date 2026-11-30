@@ -32,7 +32,7 @@ const CORS = {
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 
 type Config = { function_url: string | null; webhook_secret: string; vapid_public: string; vapid_private: string; vapid_subject: string | null };
-type Category = "chat" | "call" | "letter" | "game" | "memory" | "daily_question" | "events" | "surprise" | "affection";
+type Category = "chat" | "call" | "letter" | "game" | "memory" | "daily_question" | "events" | "surprise" | "affection" | "news" | "reminder";
 type Note = { title: string; body: string; url: string; tag: string; category: Category; ttl?: number; urgency?: "high" | "normal" | "low"; requireInteraction?: boolean; kind?: string };
 
 async function config(origin?: string | null): Promise<Config> {
@@ -114,7 +114,9 @@ async function deliver(cfg: Config, userId: string, note: Note, onlyEndpoint?: s
   if (onlyEndpoint) q = q.eq("endpoint", onlyEndpoint);
   const { data: subs } = await q;
   webpush.setVapidDetails(cfg.vapid_subject ?? "mailto:push@ours.invalid", cfg.vapid_public, cfg.vapid_private);
-  const payload = JSON.stringify({ title: note.title, body: note.body, url: note.url, tag: note.tag, category: note.category, requireInteraction: !!note.requireInteraction, kind: note.kind ?? note.category });
+  // The number on the app icon (unread chat + unseen news); null if it cannot be counted.
+  const { data: badge } = await admin.rpc("badge_count", { p_user: userId });
+  const payload = JSON.stringify({ title: note.title, body: note.body, url: note.url, tag: note.tag, category: note.category, requireInteraction: !!note.requireInteraction, kind: note.kind ?? note.category, badge: typeof badge === "number" ? badge : null });
   const results: { label: string | null; ok: boolean; status?: number; error?: string }[] = [];
   for (const s of subs ?? []) {
     try {
@@ -322,6 +324,20 @@ async function handleEvent(cfg: Config, type: string, id: string) {
         tag: `secret-${id}`,
         category: "surprise",
       }));
+    }
+    case "inbox": {
+      // News from the app and reminders. The row already names its one recipient.
+      const { data: n } = await admin.from("inbox").select("id, user_id, area, kind, title, body, url, push, seen_at").eq("id", id).single();
+      if (!n || !n.push || n.seen_at) return [];
+      const prefs = await prefsFor(n.user_id);
+      const byArea: Record<string, Category> = { memories: "memory", letters: "letter", play: "game", surprises: "surprise", secrets: "surprise", questions: "daily_question", calendar: "events", dates: "events", chat: "chat" };
+      const category: Category = n.kind === "reminder" ? "reminder" : (byArea[n.area] ?? "news");
+      if (!allowed(prefs, category)) return [];
+      if (n.kind === "reminder" && prefs.categories[byArea[n.area] ?? "news"] === false) return [];
+      if (!(await firstTime(`inbox:${id}`))) return [];
+      const title = n.kind === "reminder" ? n.title : "ours. ♡";
+      const body = n.kind === "reminder" ? (n.body ?? "") : prefs.previews ? n.title : "Es gibt etwas Neues für dich.";
+      return [await deliver(cfg, n.user_id, { title, body, url: n.url, tag: `${n.kind}-${n.area}`, category, kind: n.kind === "reminder" ? "reminder" : "news" })];
     }
     case "affection": {
       const { data: a } = await admin.from("affection_pings").select("id, sender_id, recipient_id, kind").eq("id", id).single();

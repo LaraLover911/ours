@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Bell, BellOff, Gamepad2, HandHeart, Heart, Images, Moon, Mail, MessageCircleHeart, MessageCircleQuestion, Phone, Send, Smartphone, Trash2, CalendarHeart } from "lucide-react";
+import { AlarmClock, Bell, BellOff, Sparkles, Gamepad2, HandHeart, Heart, Images, Moon, Mail, MessageCircleHeart, MessageCircleQuestion, Phone, Send, Smartphone, Trash2, CalendarHeart } from "lucide-react";
 import { toast } from "sonner";
 import { useApp } from "@/components/providers/app-provider";
 import { PageContainer } from "@/components/navigation/app-shell";
@@ -25,11 +25,24 @@ const CATEGORIES: { id: string; label: string; hint: string; icon: React.Compone
   { id: "daily_question", label: "Frage des Tages", hint: "Um 10 Uhr und wenn dein Schatz geantwortet hat", icon: MessageCircleQuestion },
   { id: "events", label: "Dates & Termine", hint: "Neue Date-Ideen und gemeinsame Termine", icon: CalendarHeart },
   { id: "surprise", label: "Überraschungen", hint: "Daily Drops, sobald sie sich öffnen lassen, und Studio-Überraschungen", icon: Heart },
+  { id: "news", label: "Alles Neue", hint: "Clips, Notizen, Moodboard, Watchlist, Wünsche, Kommentare und mehr, was dein Schatz hinzufügt", icon: Sparkles },
+  { id: "reminder", label: "Erinnerungen", hint: "Ungelesene Nachrichten, offene Tagesfrage, Termine und mehr. Was genau, stellst du unten ein", icon: AlarmClock },
   { id: "affection", label: "Kleine Grüße", hint: "Umarmung, Kuss, Ich vermisse dich. Viele Grüße kurz hintereinander werden zu einer Mitteilung", icon: HandHeart },
 ];
 
-type Prefs = { categories: Record<string, boolean>; previews: boolean; quiet_from: string | null; quiet_to: string | null; quiet_calls: boolean; affection_max: number };
-const DEFAULT_PREFS: Prefs = { categories: Object.fromEntries(CATEGORIES.map((c) => [c.id, true])), previews: true, quiet_from: null, quiet_to: null, quiet_calls: true, affection_max: 10 };
+const REMINDERS: { id: string; label: string }[] = [
+  { id: "chat", label: "Ungelesene Nachricht nach 30 Minuten" },
+  { id: "question", label: "Frage des Tages noch offen (abends)" },
+  { id: "challenge", label: "Challenge noch offen (abends)" },
+  { id: "drop", label: "Daily Drop noch verpackt" },
+  { id: "letter", label: "Brief darf geöffnet werden" },
+  { id: "voice", label: "Sprach-Postkarte noch nicht gehört" },
+  { id: "calendar", label: "Termin in einer Stunde" },
+  { id: "date", label: "Heute ist Date-Tag" },
+  { id: "pet", label: "Mochi braucht euch" },
+];
+type Prefs = { categories: Record<string, boolean>; previews: boolean; quiet_from: string | null; quiet_to: string | null; quiet_calls: boolean; affection_max: number; reminders: Record<string, boolean>; reminders_max: number };
+const DEFAULT_PREFS: Prefs = { categories: Object.fromEntries(CATEGORIES.map((c) => [c.id, true])), previews: true, quiet_from: null, quiet_to: null, quiet_calls: true, affection_max: 10, reminders: Object.fromEntries(REMINDERS.map((r) => [r.id, true])), reminders_max: 3 };
 const hhmm = (t: string | null) => (t ? t.slice(0, 5) : null);
 
 const noop = () => () => {};
@@ -47,10 +60,10 @@ export function NotificationsPage() {
     const res = await supabase.from("notification_prefs").select("*").eq("user_id", me.id).maybeSingle();
     if (res.error) throw res.error;
     return res.data
-      ? { categories: res.data.categories as Record<string, boolean>, previews: res.data.previews, quiet_from: hhmm(res.data.quiet_from), quiet_to: hhmm(res.data.quiet_to), quiet_calls: res.data.quiet_calls, affection_max: res.data.affection_max }
+      ? { categories: res.data.categories as Record<string, boolean>, previews: res.data.previews, quiet_from: hhmm(res.data.quiet_from), quiet_to: hhmm(res.data.quiet_to), quiet_calls: res.data.quiet_calls, affection_max: res.data.affection_max, reminders: res.data.reminders as Record<string, boolean>, reminders_max: res.data.reminders_max }
       : null;
   }, [supabase, me.id]);
-  const current: Prefs = prefs ?? (prefsQ.data ? { ...prefsQ.data, categories: { ...DEFAULT_PREFS.categories, ...prefsQ.data.categories } } : DEFAULT_PREFS);
+  const current: Prefs = prefs ?? (prefsQ.data ? { ...prefsQ.data, categories: { ...DEFAULT_PREFS.categories, ...prefsQ.data.categories }, reminders: { ...DEFAULT_PREFS.reminders, ...prefsQ.data.reminders } } : DEFAULT_PREFS);
 
   React.useEffect(() => {
     void currentSubscription().then((s) => setEndpoint(s?.endpoint ?? null));
@@ -67,6 +80,8 @@ export function NotificationsPage() {
       quiet_to: next.quiet_to,
       quiet_calls: next.quiet_calls,
       affection_max: next.affection_max,
+      reminders: next.reminders,
+      reminders_max: next.reminders_max,
       updated_at: new Date().toISOString(),
     });
     if (error) toast.error(errorMessage(error));
@@ -272,6 +287,42 @@ export function NotificationsPage() {
             </div>
           </li>
         </ul>
+      </section>
+
+      <section className="card-surface mt-5 p-5 sm:p-7" aria-labelledby="rem-title">
+        <h2 id="rem-title" className="font-display text-3xl leading-tight">Erinnerungen</h2>
+        <p className="mt-1 text-[14px] text-muted-foreground">Kleine Stupser, wenn etwas auf dich wartet. Nie in deinen Ruhezeiten, jede Sache nur einmal, und höchstens so viele am Tag, wie du hier einstellst.</p>
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <span className="text-[14px] font-medium">Pro Tag höchstens</span>
+          <div className="flex items-center gap-1" role="radiogroup" aria-label="Erinnerungen pro Tag">
+            {[0, 1, 3, 5, 10].map((n) => (
+              <button
+                key={n}
+                type="button"
+                role="radio"
+                aria-checked={current.reminders_max === n}
+                onClick={() => void savePrefs({ ...current, reminders_max: n })}
+                className={`h-9 min-w-11 rounded-full px-3 text-[13.5px] font-medium tabular-nums transition-colors ${current.reminders_max === n ? "bg-primary text-primary-foreground" : "bg-muted text-foreground hover:bg-primary-soft"}`}
+              >
+                {n === 0 ? "keine" : n}
+              </button>
+            ))}
+          </div>
+        </div>
+        {current.reminders_max > 0 ? (
+          <ul className="mt-3 divide-y divide-border">
+            {REMINDERS.map((r) => (
+              <li key={r.id} className="flex items-center gap-3 py-2.5">
+                <span className="min-w-0 flex-1 text-[14.5px]">{r.label}</span>
+                <Switch
+                  checked={current.reminders[r.id] !== false}
+                  onCheckedChange={(v) => void savePrefs({ ...current, reminders: { ...current.reminders, [r.id]: v } })}
+                  aria-label={r.label}
+                />
+              </li>
+            ))}
+          </ul>
+        ) : null}
       </section>
 
       <section className="card-surface mt-5 p-5 sm:p-7">

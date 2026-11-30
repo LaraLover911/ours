@@ -707,6 +707,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"inbox": {
+                  Row: {
+                    "actor_id": string | null,"area": string,"body": string | null,"created_at": string,"dedupe_key": string | null,"id": string,"kind": string,"push": boolean,"ref_id": string | null,"seen_at": string | null,"title": string,"url": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actor_id"?: string | null,"area": string,"body"?: string | null,"created_at"?: string,"dedupe_key"?: string | null,"id"?: string,"kind"?: string,"push"?: boolean,"ref_id"?: string | null,"seen_at"?: string | null,"title": string,"url"?: string,"user_id": string
+                  }
+                  Update: {
+                    "actor_id"?: string | null,"area"?: string,"body"?: string | null,"created_at"?: string,"dedupe_key"?: string | null,"id"?: string,"kind"?: string,"push"?: boolean,"ref_id"?: string | null,"seen_at"?: string | null,"title"?: string,"url"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "inbox_actor_id_fkey"
+      columns: ["actor_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "inbox_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"integration_connections": {
                   Row: {
                     "account_label": string | null,"connected_at": string,"last_error": string | null,"provider": string,"scopes": (string)[],"status": string,"updated_at": string,"user_id": string
@@ -1115,14 +1141,14 @@ isOneToOne: false
                   ]
                 },"notification_prefs": {
                   Row: {
-                    "affection_max": number,"categories": NonNullable<Json>,"previews": boolean,"quiet_calls": boolean,"quiet_from": string | null,"quiet_to": string | null,"updated_at": string,"user_id": string
+                    "affection_max": number,"categories": NonNullable<Json>,"previews": boolean,"quiet_calls": boolean,"quiet_from": string | null,"quiet_to": string | null,"reminders": NonNullable<Json>,"reminders_max": number,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "affection_max"?: number,"categories"?: NonNullable<Json>,"previews"?: boolean,"quiet_calls"?: boolean,"quiet_from"?: string | null,"quiet_to"?: string | null,"updated_at"?: string,"user_id"?: string
+                    "affection_max"?: number,"categories"?: NonNullable<Json>,"previews"?: boolean,"quiet_calls"?: boolean,"quiet_from"?: string | null,"quiet_to"?: string | null,"reminders"?: NonNullable<Json>,"reminders_max"?: number,"updated_at"?: string,"user_id"?: string
                   }
                   Update: {
-                    "affection_max"?: number,"categories"?: NonNullable<Json>,"previews"?: boolean,"quiet_calls"?: boolean,"quiet_from"?: string | null,"quiet_to"?: string | null,"updated_at"?: string,"user_id"?: string
+                    "affection_max"?: number,"categories"?: NonNullable<Json>,"previews"?: boolean,"quiet_calls"?: boolean,"quiet_from"?: string | null,"quiet_to"?: string | null,"reminders"?: NonNullable<Json>,"reminders_max"?: number,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -2510,6 +2536,17 @@ isOneToOne: false
 "has_game_response":
 { Args: { "g": string,"k": string }; Returns: boolean
                            },
+"inbox_add":
+{ Args: { "p_actor": string,"p_area": string,"p_body"?: string,"p_dedupe"?: string,"p_kind": string,"p_push": boolean,"p_ref": string,"p_title": string,"p_url": string,"p_user": string }; Returns: boolean
+                           },
+"inbox_counts":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "area": string,"unseen": number
+            }[]
+                           },
+"inbox_seen":
+{ Args: { "p_area"?: string }; Returns: number
+                           },
 "integration_mark":
 { Args: { "p_error": string,"p_provider": string,"p_status": string }; Returns: undefined
                            },
@@ -2705,8 +2742,17 @@ isOneToOne: false
               "answered_at": string,"user_id": string
             }[]
                            },
+"quiet_now":
+{ Args: { "p_user": string }; Returns: boolean
+                           },
 "react_affection":
 { Args: { "p_id": string,"p_reaction"?: string }; Returns: undefined
+                           },
+"reminder_add":
+{ Args: { "p_actor": string,"p_area": string,"p_body"?: string,"p_kind": string,"p_ref": string,"p_title": string,"p_url": string,"p_user": string }; Returns: boolean
+                           },
+"reminders_tick":
+{ Args: Record<PropertyKey, never>; Returns: number
                            },
 "sealed_letters":
 { Args: Record<PropertyKey, never>; Returns: {
