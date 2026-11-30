@@ -57,6 +57,8 @@ export const ACHIEVEMENTS: { key: string; name: string; hint: string }[] = [
 
 export const EVENT_TEXT: Record<string, string> = {
   feed: "hat Mochi gefüttert",
+  admin_gift: "hat euch etwas geschenkt (Admin)",
+  admin_care: "hat Mochi rundum versorgt (Admin)",
   play: "hat mit Mochi gespielt",
   clean: "hat Mochi gebadet",
   pet: "hat Mochi gestreichelt",

@@ -9,6 +9,7 @@ import { PopDelivery } from "@/components/pops/pop-delivery";
 import { AffectionReceiver } from "@/components/today/affection";
 import { PushBootstrap } from "@/components/notifications/push-bootstrap";
 import { InboxBell, InboxProvider, areaOfHref, useInbox } from "@/components/notifications/inbox";
+import { AnnouncementBar } from "@/components/admin/announcement-bar";
 import { LogOut, MoreHorizontal } from "lucide-react";
 import { useApp } from "@/components/providers/app-provider";
 import { Avatar } from "@/components/shared/avatar";
@@ -110,7 +111,7 @@ function Sidebar() {
           <div key={g.id} className="mb-3">
             {g.id !== "us" ? <p className="eyebrow mb-1 px-3 text-[10.5px]">{g.label}</p> : null}
             <ul className="grid gap-0.5">
-              {NAV_ITEMS.filter((i) => i.group === g.id).map((item) => {
+              {NAV_ITEMS.filter((i) => i.group === g.id && (!i.adminOnly || me.role === "abdullah")).map((item) => {
                 const active = isActive(pathname, item.href);
                 const Icon = item.icon;
                 return (
@@ -157,7 +158,7 @@ function MobileNav({ hidden }: { hidden: boolean }) {
   const [moreOpen, setMoreOpen] = React.useState(false);
   const signOut = useSignOut();
   const primary = NAV_ITEMS.filter((i) => MOBILE_PRIMARY.includes(i.href));
-  const more = NAV_ITEMS.filter((i) => !MOBILE_PRIMARY.includes(i.href));
+  const more = NAV_ITEMS.filter((i) => !MOBILE_PRIMARY.includes(i.href) && (!i.adminOnly || me.role === "abdullah"));
   const moreActive = more.some((i) => isActive(pathname, i.href)) || isActive(pathname, MOCHI_ITEM.href);
   const moreCount = more.reduce((s, i) => s + (counts[areaOfHref(i.href)] ?? 0), 0) + (counts.pet ?? 0);
 
@@ -292,6 +293,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               !fullBleed && "pb-[calc(var(--bottom-nav-h)+var(--safe-bottom)+1.5rem)] lg:pb-12",
             )}
           >
+            <AnnouncementBar />
             {children}
           </main>
       </div>

@@ -29,11 +29,12 @@ import {
   HeartHandshake,
   PartyPopper,
   KeyRound,
+  Crown,
   type LucideIcon,
 } from "lucide-react";
 
 export type NavGroup = "us" | "together" | "words" | "plans" | "you";
-export type NavItem = { href: string; label: string; hint: string; icon: LucideIcon; group: NavGroup };
+export type NavItem = { href: string; label: string; hint: string; icon: LucideIcon; group: NavGroup; adminOnly?: boolean };
 
 export const NAV_GROUPS: { id: NavGroup; label: string }[] = [
   { id: "us", label: "us" },
@@ -73,6 +74,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/notifications", label: "Notifications", hint: "stay close", icon: Bell, group: "you" },
   { href: "/privacy", label: "Privacy", hint: "just us two", icon: ShieldCheck, group: "you" },
   { href: "/settings", label: "Settings", hint: "make it ours", icon: Settings, group: "you" },
+  { href: "/admin", label: "Admin", hint: "Rechte, Mochi, Ansagen", icon: Crown, group: "you", adminOnly: true },
 ];
 
 /** Mochi lives in its own spot at the bottom of the navigation, like a game you open. */

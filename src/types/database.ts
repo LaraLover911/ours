@@ -43,6 +43,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"admin_log": {
+                  Row: {
+                    "action": string,"admin_id": string | null,"created_at": string,"detail": NonNullable<Json>,"id": number,"target_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "action": string,"admin_id"?: string | null,"created_at"?: string,"detail"?: NonNullable<Json>,"id"?: never,"target_id"?: string | null
+                  }
+                  Update: {
+                    "action"?: string,"admin_id"?: string | null,"created_at"?: string,"detail"?: NonNullable<Json>,"id"?: never,"target_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "admin_log_admin_id_fkey"
+      columns: ["admin_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "admin_log_target_id_fkey"
+      columns: ["target_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"affection_pings": {
                   Row: {
                     "created_at": string,"id": string,"kind": string,"reacted_at": string | null,"reaction": string | null,"recipient_id": string,"sender_id": string
@@ -64,6 +90,26 @@ isOneToOne: false
     },{
       foreignKeyName: "affection_pings_sender_id_fkey"
       columns: ["sender_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"announcements": {
+                  Row: {
+                    "author_id": string,"body": string,"created_at": string,"emoji": string | null,"id": string,"until": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "author_id": string,"body": string,"created_at"?: string,"emoji"?: string | null,"id"?: string,"until": string
+                  }
+                  Update: {
+                    "author_id"?: string,"body"?: string,"created_at"?: string,"emoji"?: string | null,"id"?: string,"until"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "announcements_author_id_fkey"
+      columns: ["author_id"]
 isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]
@@ -933,6 +979,32 @@ isOneToOne: false
       foreignKeyName: "love_prefs_user_id_fkey"
       columns: ["user_id"]
 isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"member_rights": {
+                  Row: {
+                    "rights": NonNullable<Json>,"updated_at": string,"updated_by": string | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "rights"?: NonNullable<Json>,"updated_at"?: string,"updated_by"?: string | null,"user_id": string
+                  }
+                  Update: {
+                    "rights"?: NonNullable<Json>,"updated_at"?: string,"updated_by"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "member_rights_updated_by_fkey"
+      columns: ["updated_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "member_rights_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: true
       referencedRelation: "profiles"
       referencedColumns: ["id"]
     }
@@ -2099,11 +2171,44 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "berlin_today":
+            "admin_announce":
+{ Args: { "p_body": string,"p_emoji"?: string,"p_hours"?: number,"p_push"?: boolean }; Returns: string
+                           },
+"admin_announce_end":
+{ Args: { "p_id": string }; Returns: undefined
+                           },
+"admin_guard":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
+"admin_note":
+{ Args: { "p_action": string,"p_detail": Json,"p_target": string }; Returns: undefined
+                           },
+"admin_overview":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"admin_pet_care":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"admin_pet_grant":
+{ Args: { "p_coins"?: number,"p_item"?: string,"p_qty"?: number,"p_xp"?: number }; Returns: Json
+                           },
+"admin_ping":
+{ Args: { "p_title": string,"p_url"?: string }; Returns: boolean
+                           },
+"admin_set_question":
+{ Args: { "p_day"?: string,"p_question": string }; Returns: number
+                           },
+"admin_set_right":
+{ Args: { "p_allowed": boolean,"p_right": string,"p_user": string }; Returns: Json
+                           },
+"berlin_today":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
 "call_set_status":
 { Args: { "call_id": string,"next_status": string,"reason"?: string }; Returns: string
+                           },
+"can":
+{ Args: { "p_right": string }; Returns: boolean
                            },
 "capsule_create":
 { Args: { "p_body": string,"p_media"?: (string)[],"p_open_at": string,"p_title": string }; Returns: string
@@ -2558,6 +2663,9 @@ isOneToOne: false
               "ciphertext": string,"expires_at": string
             }[]
                            },
+"is_admin":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
 "is_member":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
@@ -2753,6 +2861,9 @@ isOneToOne: false
                            },
 "reminders_tick":
 { Args: Record<PropertyKey, never>; Returns: number
+                           },
+"right_keys":
+{ Args: Record<PropertyKey, never>; Returns: (string)[]
                            },
 "sealed_letters":
 { Args: Record<PropertyKey, never>; Returns: {

@@ -3,7 +3,10 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Bell, Camera, Check, ImageOff, KeyRound, LogOut, Monitor, Moon, Palette, Shield, Sun, Upload } from "lucide-react";
+import { Bell, Camera, Check, Crown, ImageOff, KeyRound, LogOut, Monitor, Moon, Palette, Shield, Sun, Upload } from "lucide-react";
+import { LogLine } from "@/components/admin/admin-page";
+import { RIGHTS } from "@/components/admin/rights";
+import { must, useQuery } from "@/hooks/use-query";
 import { toast } from "sonner";
 import { applyTheme, useApp } from "@/components/providers/app-provider";
 import { PageContainer } from "@/components/navigation/app-shell";
@@ -19,7 +22,7 @@ import { ACCENTS } from "@/lib/constants";
 import { allLocalPhotos, localPhotos } from "@/lib/photos";
 import { removeMedia, uploadMedia } from "@/lib/supabase/media";
 import { cn } from "@/lib/utils";
-import { formatDate } from "@/lib/utils/dates";
+import { formatDate, timeAgo } from "@/lib/utils/dates";
 import { errorMessage } from "@/lib/utils/errors";
 import type { Accent, ThemePref } from "@/types/app";
 
@@ -300,6 +303,38 @@ function PrivacySection() {
   );
 }
 
+function RightsSection() {
+  const { supabase, me, nameOf, profiles } = useApp();
+  const rights = useQuery(async () => must(await supabase.from("member_rights").select("*")), [supabase]);
+  const log = useQuery(async () => must(await supabase.from("admin_log").select("*").order("created_at", { ascending: false }).limit(8)), [supabase]);
+  const admin = Object.values(profiles).find((p) => p.role === "abdullah");
+  const mine = (rights.data ?? []).find((r) => r.user_id === me.id)?.rights as Record<string, boolean> | undefined;
+  const off = RIGHTS.filter((r) => mine?.[r.id] === false);
+  return (
+    <Section id="rights" icon={<Crown />} title="rechte" description={`${admin?.display_name ?? "Abdullah"} ist Admin von ours. Was Admin ändert, steht hier offen für euch beide.`}>
+      {me.role === "abdullah" ? (
+        <Row label="Du bist Admin" hint="Rechte, Mochi, Ansagen und Durchsagen">
+          <Button size="sm" variant="outline" asChild>
+            <Link href="/admin">Öffnen</Link>
+          </Button>
+        </Row>
+      ) : (
+        <p className="text-[14px]">{off.length ? <>Gerade ausgeschaltet für dich: <strong>{off.map((r) => r.label).join(", ")}</strong>.</> : "Du darfst gerade alles in ours."}</p>
+      )}
+      {log.data?.length ? (
+        <ul className="mt-4 grid gap-1 border-t border-border pt-3 text-[13px]">
+          {log.data.map((l) => (
+            <li key={l.id}>
+              <span className="text-muted-foreground">{timeAgo(l.created_at)} · {nameOf(l.admin_id)}: </span>
+              <LogLine action={l.action} detail={l.detail as Record<string, unknown>} target={l.target_id ? nameOf(l.target_id) : null} />
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </Section>
+  );
+}
+
 function AccountSection() {
   const { supabase } = useApp();
   const router = useRouter();
@@ -363,6 +398,7 @@ export function SettingsPage() {
         <AppearanceSection />
         <NotificationsSection />
         <PrivacySection />
+        <RightsSection />
         <AccountSection />
       </div>
     </PageContainer>
