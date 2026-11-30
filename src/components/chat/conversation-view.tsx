@@ -3,7 +3,9 @@
 import * as React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowDown, ChevronLeft, Copy, CornerUpLeft, Pencil, Phone, Search, Trash2, Video, X } from "lucide-react";
+import { ArrowDown, CalendarClock, ChevronLeft, Copy, CornerUpLeft, CornerUpRight, Images, Info, MoreVertical, Pencil, Phone, Pin, PinOff, Search, Star, Trash2, Video, X } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { ForwardDialog, MediaAndSaved, PinnedBar, ScheduledList } from "./chat-extras";
 import { useCall } from "@/components/call/call-provider";
 import { toast } from "sonner";
 import { useApp, useRealtimeActivity } from "@/components/providers/app-provider";
@@ -118,6 +120,28 @@ export function ConversationView({ conversation, showBack }: { conversation: Con
   const [lightbox, setLightbox] = React.useState<number | null>(null);
   const [snapCamera, setSnapCamera] = React.useState(false);
   const [viewing, setViewing] = React.useState<ChatMessage | null>(null);
+  const [forwarding, setForwarding] = React.useState<ChatMessage | null>(null);
+  const [mediaOpen, setMediaOpen] = React.useState(false);
+  const [mediaTab, setMediaTab] = React.useState<"media" | "links" | "saved">("media");
+  const [scheduledOpen, setScheduledOpen] = React.useState(false);
+  const [gallery, setGallery] = React.useState<{ items: LightboxItem[]; index: number } | null>(null);
+  const [pinnedFetched, setPinnedFetched] = React.useState<Message[]>([]);
+  const pinSignature = c.messages.filter((m) => m.pinned_at).map((m) => m.id + m.pinned_at).join(",");
+  React.useEffect(() => {
+    void supabase
+      .from("messages")
+      .select("*")
+      .eq("conversation_id", conversation.id)
+      .not("pinned_at", "is", null)
+      .is("deleted_at", null)
+      .order("pinned_at", { ascending: false })
+      .limit(20)
+      .then(({ data }) => setPinnedFetched(data ?? []));
+  }, [supabase, conversation.id, pinSignature]);
+  const pinned = React.useMemo(() => {
+    const loaded = new Map(c.messages.map((m) => [m.id, m]));
+    return pinnedFetched.map((m) => loaded.get(m.id) ?? m).filter((m) => m.pinned_at && !m.deleted_at);
+  }, [pinnedFetched, c.messages]);
   const initialScrollDone = React.useRef(false);
   const partnerTyping = typing[conversation.id];
 
@@ -269,9 +293,28 @@ export function ConversationView({ conversation, showBack }: { conversation: Con
         <button onClick={() => startCall("video")} disabled={callBusy} className="grid size-11 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40" aria-label="Videoanruf">
           <Video className="size-5" />
         </button>
-        <button onClick={() => setSearchOpen((s) => !s)} className="grid size-11 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Im Chat suchen" aria-expanded={searchOpen}>
-          <Search className="size-5" />
-        </button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button className="grid size-11 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Mehr">
+              <MoreVertical className="size-5" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={() => setSearchOpen(true)}>
+              <Search /> Im Chat suchen
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => { setMediaTab("media"); setMediaOpen(true); }}>
+              <Images /> Medien und Links
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => { setMediaTab("saved"); setMediaOpen(true); }}>
+              <Star /> Gemerkte Nachrichten
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => setScheduledOpen(true)}>
+              <CalendarClock /> Geplante Nachrichten
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
         <SnapButton onClick={() => setSnapCamera(true)} className="ml-0.5" />
         {searchOpen ? (
           <ChatSearch
@@ -284,6 +327,12 @@ export function ConversationView({ conversation, showBack }: { conversation: Con
           />
         ) : null}
       </header>
+
+      <PinnedBar
+        pinned={pinned}
+        onJump={(m) => void jumpTo(m.id, m)}
+        onUnpin={(m) => void c.pin(m as ChatMessage, false).then(() => setPinnedFetched((l) => l.filter((x) => x.id !== m.id)))}
+      />
 
       {/* Messages */}
       <div
@@ -352,6 +401,9 @@ export function ConversationView({ conversation, showBack }: { conversation: Con
                     onOpenMedia={onOpenMedia}
                     onOpenSnap={onOpenSnap}
                     onJumpTo={(id) => void jumpTo(id)}
+                    votes={c.votes[it.m.id]}
+                    onVote={c.vote}
+                    starred={c.stars.has(it.m.id)}
                   />
                 </li>
               ),
@@ -386,6 +438,13 @@ export function ConversationView({ conversation, showBack }: { conversation: Con
         onSendText={c.sendText}
         onSendFile={c.sendFile}
         onEdit={c.editMessage}
+        onSendPoll={c.sendPoll}
+        onSchedule={c.schedule}
+        onViewOnce={(d) => {
+          void c.sendSnap(d.file, { media: d.media, caption: d.caption, seconds: d.seconds, duration: d.duration, width: d.width, height: d.height });
+          window.setTimeout(() => scrollToBottom(), 50);
+        }}
+        autoFocus={params.get("focus") === "1"}
       />
 
       {/* Message actions */}
@@ -418,6 +477,21 @@ export function ConversationView({ conversation, showBack }: { conversation: Con
                 </div>
                 <ul className="overflow-hidden rounded-2xl border border-border">
                   <ActionItem icon={<CornerUpLeft />} label="Antworten" onClick={() => { onReply(actionsFor); setActionsFor(null); }} />
+                  {actionsFor.kind !== "snap" ? (
+                    <ActionItem
+                      icon={actionsFor.pinned_at ? <PinOff /> : <Pin />}
+                      label={actionsFor.pinned_at ? "Lösen" : "Anpinnen"}
+                      onClick={() => { void c.pin(actionsFor, !actionsFor.pinned_at); setActionsFor(null); }}
+                    />
+                  ) : null}
+                  <ActionItem
+                    icon={<Star className={c.stars.has(actionsFor.id) ? "fill-amber-400 text-amber-400" : ""} />}
+                    label={c.stars.has(actionsFor.id) ? "Nicht mehr merken" : "Merken"}
+                    onClick={() => { void c.toggleStar(actionsFor); setActionsFor(null); }}
+                  />
+                  {actionsFor.kind !== "snap" && actionsFor.kind !== "poll" ? (
+                    <ActionItem icon={<CornerUpRight />} label="Weiterleiten" onClick={() => { setForwarding(actionsFor); setActionsFor(null); }} />
+                  ) : null}
                   {actionsFor.body && actionsFor.kind !== "snap" ? (
                     <ActionItem
                       icon={<Copy />}
@@ -444,8 +518,11 @@ export function ConversationView({ conversation, showBack }: { conversation: Con
                     />
                   ) : null}
                 </ul>
-                <p className="mt-3 text-center text-[11.5px] text-muted-foreground">
-                  {nameOf(actionsFor.sender_id)} · {relativeDay(actionsFor.created_at)}, {formatTime(actionsFor.created_at)}
+                <p className="mt-3 flex items-center justify-center gap-1 text-center text-[11.5px] text-muted-foreground">
+                  <Info className="size-3" />
+                  {nameOf(actionsFor.sender_id)} · gesendet {relativeDay(actionsFor.created_at)}, {formatTime(actionsFor.created_at)}
+                  {actionsFor.sender_id === me.id && c.partnerReadAt && actionsFor.created_at <= c.partnerReadAt ? ` · gelesen` : ""}
+                  {actionsFor.edited_at ? ` · bearbeitet ${formatTime(actionsFor.edited_at)}` : ""}
                 </p>
               </>
             ) : null}
@@ -454,6 +531,26 @@ export function ConversationView({ conversation, showBack }: { conversation: Con
       </Dialog>
 
       <Lightbox items={lightboxItems} index={lightbox} onIndexChange={setLightbox} onClose={() => setLightbox(null)} />
+      <Lightbox
+        items={gallery?.items ?? []}
+        index={gallery ? gallery.index : null}
+        onIndexChange={(i) => setGallery((g) => (g && i !== null ? { ...g, index: i } : null))}
+        onClose={() => setGallery(null)}
+      />
+      <ForwardDialog message={forwarding} onClose={() => setForwarding(null)} onForward={c.forward} />
+      <MediaAndSaved
+        conversationId={conversation.id}
+        open={mediaOpen}
+        tab={mediaTab}
+        onTab={setMediaTab}
+        onOpenChange={setMediaOpen}
+        onOpenMedia={(list, index) => setGallery({ items: list.map((m) => ({ type: "storage", path: m.attachment_path!, kind: m.kind as "image" | "video", caption: m.body ?? undefined })), index })}
+        onJump={(m) => {
+          setMediaOpen(false);
+          void jumpTo(m.id, m);
+        }}
+      />
+      <ScheduledList conversationId={conversation.id} open={scheduledOpen} onOpenChange={setScheduledOpen} />
 
       {snapCamera ? (
         <SnapCamera

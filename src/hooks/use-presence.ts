@@ -2,7 +2,7 @@
 
 import { useApp } from "@/components/providers/app-provider";
 import { parseActivity } from "@/lib/activity";
-import { timeAgo } from "@/lib/utils/dates";
+import { lastSeenText } from "@/lib/utils/dates";
 import type { ActivityKind } from "@/lib/presence/service";
 
 const ACTIVITY: Record<ActivityKind, string> = {
@@ -20,7 +20,7 @@ export function usePresence() {
   const act = partner?.share_activity !== false ? parseActivity(partner?.last_activity) : null;
   let label: string;
   if (!p.online) {
-    label = lastSeenAt ? `zuletzt online ${timeAgo(lastSeenAt)}${act ? ` · ${act.place}` : ""}` : partner?.show_online === false ? "Online-Status verborgen" : "offline";
+    label = lastSeenAt ? `zuletzt online ${lastSeenText(lastSeenAt)}${act ? ` · ${act.place}` : ""}` : partner?.show_online === false ? "Online-Status verborgen" : "offline";
   } else if (p.activity) {
     label = ACTIVITY[p.activity];
   } else if (p.state === "idle") {

@@ -22,10 +22,34 @@ export function useConversation(conversationId: string) {
   const [hasOlder, setHasOlder] = React.useState(false);
   const [loadingOlder, setLoadingOlder] = React.useState(false);
   const [incoming, setIncoming] = React.useState(0);
+  const [stars, setStars] = React.useState<Set<string>>(() => new Set());
+  const [votes, setVotes] = React.useState<Record<string, { user_id: string; option: number }[]>>({});
   const messagesRef = React.useRef<ChatMessage[]>([]);
   React.useEffect(() => {
     messagesRef.current = messages;
   }, [messages]);
+
+  const loadExtras = React.useCallback(
+    async (list: { id: string; kind: string }[]) => {
+      const ids = list.map((m) => m.id);
+      if (!ids.length) return;
+      const polls = list.filter((m) => m.kind === "poll").map((m) => m.id);
+      const [st, pv] = await Promise.all([
+        supabase.from("message_stars").select("message_id").in("message_id", ids),
+        polls.length ? supabase.from("poll_votes").select("message_id, user_id, option").in("message_id", polls) : Promise.resolve({ data: [] as { message_id: string; user_id: string; option: number }[] }),
+      ]);
+      if (st.data) setStars((prev) => new Set([...prev, ...st.data.map((r) => r.message_id)]));
+      if (pv.data) {
+        setVotes((prev) => {
+          const next = { ...prev };
+          polls.forEach((id) => (next[id] = []));
+          pv.data!.forEach((v) => (next[v.message_id] ??= []).push({ user_id: v.user_id, option: v.option }));
+          return next;
+        });
+      }
+    },
+    [supabase],
+  );
 
   const loadReactions = React.useCallback(
     async (ids: string[]) => {
@@ -60,7 +84,8 @@ export function useConversation(conversationId: string) {
     setMyReadAt((prev) => prev ?? reads.data?.find((r) => r.user_id === me.id)?.last_read_at ?? "1970-01-01T00:00:00Z");
     setLoading(false);
     void loadReactions(list.map((m) => m.id));
-  }, [supabase, conversationId, me.id, loadReactions]);
+    void loadExtras(list);
+  }, [supabase, conversationId, me.id, loadReactions, loadExtras]);
 
   const loadOlder = React.useCallback(async () => {
     const oldest = messagesRef.current.find((m) => !m._local);
@@ -78,8 +103,9 @@ export function useConversation(conversationId: string) {
     setHasOlder((data ?? []).length === PAGE);
     setMessages((prev) => [...older.filter((o) => !prev.some((p) => p.id === o.id)), ...prev]);
     void loadReactions(older.map((m) => m.id));
+    void loadExtras(older);
     return older.length;
-  }, [supabase, conversationId, loadingOlder, loadReactions]);
+  }, [supabase, conversationId, loadingOlder, loadReactions, loadExtras]);
 
   /** Loads the window around a message (for search results / reply jumps). */
   const loadAround = React.useCallback(
@@ -94,9 +120,10 @@ export function useConversation(conversationId: string) {
       setMessages(list);
       setHasOlder((before.data ?? []).length === 15);
       void loadReactions(list.map((m) => m.id));
+      void loadExtras(list);
       return true;
     },
-    [supabase, conversationId, loadReactions],
+    [supabase, conversationId, loadReactions, loadExtras],
   );
 
   // Mark as read (throttled) while the conversation is visible.
@@ -131,6 +158,7 @@ export function useConversation(conversationId: string) {
           }
           return [...prev, msg];
         });
+        if (msg.kind === "poll") setVotes((prev) => (prev[msg.id] ? prev : { ...prev, [msg.id]: [] }));
         if (msg.sender_id !== me.id) {
           setIncoming((n) => n + 1);
           void markRead();
@@ -158,6 +186,14 @@ export function useConversation(conversationId: string) {
           const list = prev[r.message_id];
           if (!list) return prev;
           return { ...prev, [r.message_id]: list.filter((x) => !(x.user_id === r.user_id && x.emoji === r.emoji)) };
+        });
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "poll_votes" }, ({ new: row, old, eventType }) => {
+        const v = (eventType === "DELETE" ? old : row) as { message_id: string; user_id: string; option: number };
+        if (!v?.message_id || !messagesRef.current.some((m) => m.id === v.message_id)) return;
+        setVotes((prev) => {
+          const list = (prev[v.message_id] ?? []).filter((x) => !(x.user_id === v.user_id && x.option === v.option));
+          return { ...prev, [v.message_id]: eventType === "DELETE" ? list : [...list, { user_id: v.user_id, option: v.option }] };
         });
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "conversation_reads", filter: `conversation_id=eq.${conversationId}` }, ({ new: row }) => {
@@ -221,6 +257,8 @@ export function useConversation(conversationId: string) {
     edited_at: null,
     deleted_at: null,
     opened_at: null,
+    pinned_at: null,
+    pinned_by: null,
     created_at: new Date().toISOString(),
     ...partial,
     _local: { status: "sending", ...partial._local },
@@ -230,10 +268,10 @@ export function useConversation(conversationId: string) {
     setMessages((prev) => prev.map((p) => (p.id === id ? { ...p, _local: { ...p._local, status: "failed", retry } } : p)));
 
   const sendText = React.useCallback(
-    async (text: string, replyToId: string | null) => {
+    async (text: string, replyToId: string | null, opts?: { silent?: boolean }) => {
       const body = text.trim().slice(0, 4000);
       if (!body) return;
-      const msg = optimistic({ kind: "text", body, reply_to_id: replyToId });
+      const msg = optimistic({ kind: "text", body, reply_to_id: replyToId, attachment_meta: opts?.silent ? { silent: true } : {} });
       setMessages((prev) => [...prev, msg]);
       const attempt = async () => {
         setMessages((prev) => prev.map((p) => (p.id === msg.id ? { ...p, _local: { status: "sending" } } : p)));
@@ -341,9 +379,92 @@ export function useConversation(conversationId: string) {
         return;
       }
       setMessages((prev) => prev.map((p) => (p.id === m.id ? data : p)));
-      if (m.attachment_path) void removeMedia([m.attachment_path]);
+      if (m.attachment_path) {
+        // A forwarded copy still uses the same file; keep it then.
+        const { count } = await supabase.from("messages").select("id", { count: "exact", head: true }).eq("attachment_path", m.attachment_path).is("deleted_at", null);
+        if (!count) void removeMedia([m.attachment_path]);
+      }
     },
     [supabase],
+  );
+
+  const sendPoll = React.useCallback(
+    async (question: string, options: string[], multi: boolean) => {
+      const msg = optimistic({ kind: "poll", body: question.trim().slice(0, 200), attachment_meta: { options: options.map((o) => o.trim().slice(0, 80)).filter(Boolean).slice(0, 10), multi } });
+      setMessages((prev) => [...prev, msg]);
+      setVotes((prev) => ({ ...prev, [msg.id]: [] }));
+      try {
+        await insertMessage(msg);
+      } catch (err) {
+        setMessages((prev) => prev.filter((p) => p.id !== msg.id));
+        toast.error(errorMessage(err));
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [insertMessage, conversationId, me.id],
+  );
+
+  const vote = React.useCallback(
+    async (m: ChatMessage, option: number) => {
+      const meta = (m.attachment_meta ?? {}) as { multi?: boolean };
+      setVotes((prev) => {
+        const list = prev[m.id] ?? [];
+        const had = list.some((v) => v.user_id === me.id && v.option === option);
+        const base = had ? list.filter((v) => !(v.user_id === me.id && v.option === option)) : meta.multi ? list : list.filter((v) => v.user_id !== me.id);
+        return { ...prev, [m.id]: had ? base : [...base, { user_id: me.id, option }] };
+      });
+      const { error } = await supabase.rpc("poll_vote", { p_id: m.id, p_option: option });
+      if (error) toast.error(errorMessage(error));
+    },
+    [supabase, me.id],
+  );
+
+  const pin = React.useCallback(
+    async (m: ChatMessage, on: boolean) => {
+      const { data, error } = await supabase.rpc("message_pin", { p_id: m.id, p_pin: on });
+      if (error) return toast.error(errorMessage(error));
+      setMessages((prev) => prev.map((p) => (p.id === m.id ? { ...p, pinned_at: data ?? null, pinned_by: on ? me.id : null } : p)));
+      toast.success(on ? "Angepinnt 📌" : "Nicht mehr angepinnt");
+    },
+    [supabase, me.id],
+  );
+
+  const toggleStar = React.useCallback(
+    async (m: ChatMessage) => {
+      const on = !stars.has(m.id);
+      setStars((prev) => {
+        const next = new Set(prev);
+        if (on) next.add(m.id);
+        else next.delete(m.id);
+        return next;
+      });
+      const { error } = on ? await supabase.from("message_stars").insert({ message_id: m.id }) : await supabase.from("message_stars").delete().match({ message_id: m.id, user_id: me.id });
+      if (error) toast.error(errorMessage(error));
+      else toast.success(on ? "Gemerkt ⭐" : "Nicht mehr gemerkt");
+    },
+    [supabase, me.id, stars],
+  );
+
+  const forward = React.useCallback(
+    async (m: ChatMessage, target: string) => {
+      const { error } = await supabase.rpc("message_forward", { p_id: m.id, p_conversation: target });
+      if (error) toast.error(errorMessage(error));
+      else toast.success("Weitergeleitet");
+    },
+    [supabase],
+  );
+
+  const schedule = React.useCallback(
+    async (text: string, sendAt: Date, silent: boolean) => {
+      const { error } = await supabase.from("scheduled_messages").insert({ conversation_id: conversationId, body: text.trim().slice(0, 4000), send_at: sendAt.toISOString(), silent });
+      if (error) {
+        toast.error(errorMessage(error));
+        return false;
+      }
+      toast.success(`Wird ${sendAt.toLocaleString("de-DE", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} gesendet`);
+      return true;
+    },
+    [supabase, conversationId],
   );
 
   const toggleReaction = React.useCallback(
@@ -385,5 +506,13 @@ export function useConversation(conversationId: string) {
     editMessage,
     deleteMessage,
     toggleReaction,
+    stars,
+    votes,
+    sendPoll,
+    vote,
+    pin,
+    toggleStar,
+    forward,
+    schedule,
   };
 }

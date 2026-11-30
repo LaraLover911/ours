@@ -1159,16 +1159,42 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"messages": {
+                },"message_stars": {
                   Row: {
-                    "attachment_meta": NonNullable<Json>,"attachment_path": string | null,"body": string | null,"conversation_id": string,"created_at": string,"deleted_at": string | null,"edited_at": string | null,"id": string,"kind": string,"opened_at": string | null,"reply_to_id": string | null,"sender_id": string
+                    "created_at": string,"message_id": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "attachment_meta"?: NonNullable<Json>,"attachment_path"?: string | null,"body"?: string | null,"conversation_id": string,"created_at"?: string,"deleted_at"?: string | null,"edited_at"?: string | null,"id"?: string,"kind"?: string,"opened_at"?: string | null,"reply_to_id"?: string | null,"sender_id"?: string
+                    "created_at"?: string,"message_id": string,"user_id"?: string
                   }
                   Update: {
-                    "attachment_meta"?: NonNullable<Json>,"attachment_path"?: string | null,"body"?: string | null,"conversation_id"?: string,"created_at"?: string,"deleted_at"?: string | null,"edited_at"?: string | null,"id"?: string,"kind"?: string,"opened_at"?: string | null,"reply_to_id"?: string | null,"sender_id"?: string
+                    "created_at"?: string,"message_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "message_stars_message_id_fkey"
+      columns: ["message_id"]
+isOneToOne: false
+      referencedRelation: "messages"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "message_stars_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"messages": {
+                  Row: {
+                    "attachment_meta": NonNullable<Json>,"attachment_path": string | null,"body": string | null,"conversation_id": string,"created_at": string,"deleted_at": string | null,"edited_at": string | null,"id": string,"kind": string,"opened_at": string | null,"pinned_at": string | null,"pinned_by": string | null,"reply_to_id": string | null,"sender_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "attachment_meta"?: NonNullable<Json>,"attachment_path"?: string | null,"body"?: string | null,"conversation_id": string,"created_at"?: string,"deleted_at"?: string | null,"edited_at"?: string | null,"id"?: string,"kind"?: string,"opened_at"?: string | null,"pinned_at"?: string | null,"pinned_by"?: string | null,"reply_to_id"?: string | null,"sender_id"?: string
+                  }
+                  Update: {
+                    "attachment_meta"?: NonNullable<Json>,"attachment_path"?: string | null,"body"?: string | null,"conversation_id"?: string,"created_at"?: string,"deleted_at"?: string | null,"edited_at"?: string | null,"id"?: string,"kind"?: string,"opened_at"?: string | null,"pinned_at"?: string | null,"pinned_by"?: string | null,"reply_to_id"?: string | null,"sender_id"?: string
                   }
                   Relationships: [
                     {
@@ -1176,6 +1202,12 @@ isOneToOne: false
       columns: ["conversation_id"]
 isOneToOne: false
       referencedRelation: "conversations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "messages_pinned_by_fkey"
+      columns: ["pinned_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "messages_reply_to_id_fkey"
@@ -1597,6 +1629,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"poll_votes": {
+                  Row: {
+                    "created_at": string,"message_id": string,"option": number,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"message_id": string,"option": number,"user_id"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"message_id"?: string,"option"?: number,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "poll_votes_message_id_fkey"
+      columns: ["message_id"]
+isOneToOne: false
+      referencedRelation: "messages"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "poll_votes_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"pops": {
                   Row: {
                     "body": string | null,"created_at": string,"id": string,"kind": string,"media_path": string | null,"recipient_id": string,"scream": boolean,"sender_id": string,"shown_at": string | null,"teaser": string | null
@@ -1728,6 +1786,38 @@ isOneToOne: false
       columns: ["question_id"]
 isOneToOne: false
       referencedRelation: "daily_questions"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"scheduled_messages": {
+                  Row: {
+                    "body": string,"conversation_id": string,"created_at": string,"id": string,"send_at": string,"sender_id": string,"sent_message_id": string | null,"silent": boolean
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "body": string,"conversation_id": string,"created_at"?: string,"id"?: string,"send_at": string,"sender_id"?: string,"sent_message_id"?: string | null,"silent"?: boolean
+                  }
+                  Update: {
+                    "body"?: string,"conversation_id"?: string,"created_at"?: string,"id"?: string,"send_at"?: string,"sender_id"?: string,"sent_message_id"?: string | null,"silent"?: boolean
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "scheduled_messages_conversation_id_fkey"
+      columns: ["conversation_id"]
+isOneToOne: false
+      referencedRelation: "conversations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "scheduled_messages_sender_id_fkey"
+      columns: ["sender_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "scheduled_messages_sent_message_id_fkey"
+      columns: ["sent_message_id"]
+isOneToOne: false
+      referencedRelation: "messages"
       referencedColumns: ["id"]
     }
                   ]
@@ -2717,6 +2807,12 @@ isOneToOne: false
 "member_crud":
 { Args: { "owner_col"?: string,"t": string }; Returns: undefined
                            },
+"message_forward":
+{ Args: { "p_conversation": string,"p_id": string }; Returns: string
+                           },
+"message_pin":
+{ Args: { "p_id": string,"p_pin": boolean }; Returns: string
+                           },
 "note_save":
 { Args: { "p_body": string,"p_id": string,"p_title": string,"p_version": number }; Returns: Json
                            },
@@ -2825,6 +2921,9 @@ isOneToOne: false
 "pet_worlds":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"poll_vote":
+{ Args: { "p_id": string,"p_option": number }; Returns: undefined
+                           },
 "posted_photo_on":
 { Args: { "d": string }; Returns: boolean
                            },
@@ -2905,6 +3004,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"send_scheduled":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
 "snap_deletable":
 { Args: { "p_name": string }; Returns: boolean
                            },

@@ -3,7 +3,7 @@
 /* eslint-disable @next/next/no-img-element */
 import * as React from "react";
 import { motion, type PanInfo } from "motion/react";
-import { AlertCircle, Check, CheckCheck, Clock, CornerUpLeft, MoreHorizontal, Play, SmilePlus } from "lucide-react";
+import { AlertCircle, BellOff, Check, CheckCheck, Clock, CornerUpLeft, CornerUpRight, MoreHorizontal, Pin, Play, SmilePlus, Star } from "lucide-react";
 import { useApp } from "@/components/providers/app-provider";
 import { Avatar } from "@/components/shared/avatar";
 import { useSignedUrl } from "@/hooks/use-signed-url";
@@ -13,6 +13,7 @@ import type { Reaction } from "@/types/app";
 import { metaOf, previewText, type ChatMessage } from "./types";
 import { VoicePlayer } from "./voice";
 import { SnapBubble } from "./snap";
+import { PollBubble } from "./chat-extras";
 
 const URL_RE = /(https?:\/\/[^\s<]+[^\s<.,:;"')\]!?])/g;
 
@@ -119,6 +120,9 @@ export const MessageBubble = React.memo(function MessageBubble({
   onOpenMedia,
   onOpenSnap,
   onJumpTo,
+  votes,
+  onVote,
+  starred,
 }: {
   m: ChatMessage;
   mine: boolean;
@@ -135,6 +139,9 @@ export const MessageBubble = React.memo(function MessageBubble({
   onOpenMedia: (m: ChatMessage) => void;
   onOpenSnap?: (m: ChatMessage) => void;
   onJumpTo: (id: string) => void;
+  votes?: { user_id: string; option: number }[];
+  onVote?: (m: ChatMessage, option: number) => void;
+  starred?: boolean;
 }) {
   const { profiles, nameOf } = useApp();
   const sender = profiles[m.sender_id];
@@ -210,10 +217,17 @@ export const MessageBubble = React.memo(function MessageBubble({
               </button>
             ) : null}
 
+            {meta.forwarded_from && !deleted ? (
+              <p className={cn("mb-0.5 flex items-center gap-1 px-1 text-[11.5px] text-muted-foreground italic", mine && "justify-end")}>
+                <CornerUpRight className="size-3" /> weitergeleitet von {meta.forwarded_from}
+              </p>
+            ) : null}
             {deleted ? (
               <div className={cn("border border-dashed border-border-strong px-3.5 py-2 text-[14px] text-muted-foreground italic", bubbleShape)}>
                 Nachricht gelöscht
               </div>
+            ) : m.kind === "poll" ? (
+              <PollBubble m={m} mine={mine} votes={votes ?? []} onVote={(o) => onVote?.(m, o)} />
             ) : m.kind === "snap" ? (
               <SnapBubble m={m} mine={mine} onOpen={(x) => onOpenSnap?.(x)} />
             ) : isMedia ? (
@@ -262,9 +276,17 @@ export const MessageBubble = React.memo(function MessageBubble({
         </div>
 
         {!deleted ? <ReactionPills reactions={reactions} mine={mine} onToggle={(e) => onReact(m, e)} /> : null}
+        {!deleted && (m.pinned_at || starred) ? (
+          <p className={cn("mt-0.5 flex items-center gap-1 px-1 text-[11px] text-muted-foreground", mine && "justify-end")}>
+            {m.pinned_at ? <Pin className="size-3 text-primary" aria-label="angepinnt" /> : null}
+            {starred ? <Star className="size-3 fill-amber-400 text-amber-400" aria-label="gemerkt" /> : null}
+          </p>
+        ) : null}
 
         {last || m._local ? (
           <p className={cn("mt-1 flex items-center gap-1 px-1 text-[11px] text-muted-foreground", mine ? "justify-end" : "")}>
+            {meta.silent && !deleted ? <BellOff className="size-3" aria-label="ohne Ton gesendet" /> : null}
+            {meta.scheduled && !deleted ? <Clock className="size-3" aria-label="geplant gesendet" /> : null}
             {m.edited_at && !deleted ? <span>bearbeitet ·</span> : null}
             <time dateTime={m.created_at}>{formatTime(m.created_at)}</time>
             {mine && !deleted ? (

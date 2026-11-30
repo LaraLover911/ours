@@ -158,9 +158,11 @@ const short = (s: string | null | undefined, n = 120) => (s ?? "").replace(/\s+/
 async function handleEvent(cfg: Config, type: string, id: string) {
   switch (type) {
     case "chat": {
-      const { data: m } = await admin.from("messages").select("id, conversation_id, sender_id, kind, body").eq("id", id).single();
+      const { data: m } = await admin.from("messages").select("id, conversation_id, sender_id, kind, body, attachment_meta").eq("id", id).single();
       if (!m) return [];
-      const what: Record<string, string> = { image: "📷 Foto", video: "🎬 Video", audio: "🎙️ Sprachnachricht", file: "📎 Datei", snap: "📸 hat dir einen Snap geschickt" };
+      // "Ohne Ton senden": the message arrives, but no notification.
+      if ((m.attachment_meta as { silent?: boolean } | null)?.silent === true) return [];
+      const what: Record<string, string> = { image: "📷 Foto", video: "🎬 Video", audio: "🎙️ Sprachnachricht", file: "📎 Datei", snap: "📸 hat dir einen Snap geschickt", poll: `📊 Umfrage: ${short(m.body, 120)}` };
       return notifyPartnerOf(cfg, m.sender_id, `chat:${id}`, (name, previews) => ({
         title: name,
         body: previews ? (m.kind === "text" ? short(m.body, 180) : (what[m.kind] ?? "Neue Nachricht")) : "Neue Nachricht",

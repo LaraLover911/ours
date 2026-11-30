@@ -115,3 +115,15 @@ export function formatDateTime(value: string | Date) {
   const d = typeof value === "string" ? new Date(value) : value;
   return new Intl.DateTimeFormat("de-DE", { timeZone: TZ, day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(d);
 }
+
+/** "zuletzt online" like a messenger: "gerade eben", "vor 5 Min.", "heute um 22:11", "gestern um 9:03", "am 3. Dez. um 18:00". */
+export function lastSeenText(value: string | Date) {
+  const d = typeof value === "string" ? new Date(value) : value;
+  const mins = Math.floor((Date.now() - d.getTime()) / 60000);
+  if (mins < 1) return "gerade eben";
+  if (mins < 60) return `vor ${mins} Min.`;
+  const day = relativeDay(d);
+  if (day === "Heute") return `heute um ${formatTime(d)}`;
+  if (day === "Gestern") return `gestern um ${formatTime(d)}`;
+  return `am ${formatDate(d, { day: "numeric", month: "short" })} um ${formatTime(d)}`;
+}

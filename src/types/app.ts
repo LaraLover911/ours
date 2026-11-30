@@ -42,6 +42,14 @@ export type MessageMeta = {
   /** Snaps: what the snap holds and how long a photo stays on screen (0 = until tapped). */
   media?: "image" | "video";
   seconds?: number;
+  /** Polls: the answers, more than one allowed, closed. */
+  options?: string[];
+  multi?: boolean;
+  closed?: boolean;
+  /** Sent without a notification / sent by the scheduler / forwarded from someone. */
+  silent?: boolean;
+  scheduled?: boolean;
+  forwarded_from?: string;
 };
 
 export type Pop = Row<"pops">;

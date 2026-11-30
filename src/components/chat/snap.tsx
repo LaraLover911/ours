@@ -50,12 +50,26 @@ function pickRecorderType() {
 /* Camera + preview                                                           */
 /* -------------------------------------------------------------------------- */
 
-export function SnapCamera({ to, onClose, onSend }: { to: string; onClose: () => void; onSend: (d: SnapDraft) => void }) {
+/** A view-once draft from a picked file (null if it is not a photo or video, or too big). */
+export function snapDraftFromFile(f: File): SnapDraft | null {
+  const kind = mediaKind(f.type);
+  if (kind !== "image" && kind !== "video") {
+    toast.error("Bitte ein Foto oder Video auswählen.");
+    return null;
+  }
+  if (f.size > MAX_UPLOAD_BYTES) {
+    toast.error("Die Datei ist zu groß (max. 50 MB).");
+    return null;
+  }
+  return { file: f, media: kind, seconds: kind === "image" ? 10 : undefined };
+}
+
+export function SnapCamera({ to, onClose, onSend, initialDraft }: { to: string; onClose: () => void; onSend: (d: SnapDraft) => void; initialDraft?: SnapDraft | null }) {
   useLockScroll();
   const [facing, setFacing] = React.useState<"user" | "environment">("user");
   const [stream, setStream] = React.useState<MediaStream | null>(null);
   const [camError, setCamError] = React.useState<string | null>(null);
-  const [draft, setDraft] = React.useState<SnapDraft | null>(null);
+  const [draft, setDraft] = React.useState<SnapDraft | null>(initialDraft ?? null);
   const [recording, setRecording] = React.useState(false);
   const [recStart, setRecStart] = React.useState(0);
   const [flash, setFlash] = React.useState(false);
