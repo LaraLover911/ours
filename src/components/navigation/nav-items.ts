@@ -26,6 +26,7 @@ import {
   Camera,
   Sparkles,
   Popcorn,
+  HeartHandshake,
   type LucideIcon,
 } from "lucide-react";
 
@@ -58,6 +59,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/letters", label: "Letters", hint: "open when…", icon: Mail, group: "words" },
   { href: "/diary", label: "Diary", hint: "dear us", icon: BookHeart, group: "words" },
   { href: "/notes", label: "Notes", hint: "written together", icon: NotebookPen, group: "words" },
+  { href: "/love", label: "Love Language", hint: "was uns glücklich macht", icon: HeartHandshake, group: "words" },
   { href: "/questions", label: "Questions", hint: "one a day", icon: MessageCircleQuestion, group: "words" },
   { href: "/calendar", label: "Calendar", hint: "plans, together", icon: CalendarDays, group: "plans" },
   { href: "/dates", label: "Dates", hint: "our next little adventure", icon: CalendarHeart, group: "plans" },

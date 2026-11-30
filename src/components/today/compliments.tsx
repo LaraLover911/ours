@@ -13,6 +13,7 @@ import { ErrorState } from "@/components/shared/states";
 import { must, useQuery } from "@/hooks/use-query";
 import { formatDate } from "@/lib/utils/dates";
 import { errorMessage } from "@/lib/utils/errors";
+import { LoveHints } from "@/components/couple/love-page";
 import { cn } from "@/lib/utils";
 
 export type ComplimentToday = {
@@ -131,6 +132,7 @@ function JarDialog({ open, onOpenChange, onChanged }: { open: boolean; onOpenCha
         <DialogBody>
           <form onSubmit={add} className="grid gap-2">
             <label htmlFor="compliment" className="sr-only">Kompliment für {name}</label>
+            <LoveHints categories={["compliments", "happy"]} title={`Das hört ${name} gern`} />
             <Textarea id="compliment" maxLength={280} value={text} onChange={(e) => setText(e.target.value)} placeholder={`Was du an ${name} liebst…`} />
             <div className="flex items-center justify-between">
               <span className="text-[12px] text-muted-foreground tabular-nums">{text.length}/280</span>

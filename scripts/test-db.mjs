@@ -837,6 +837,32 @@ const { data: conv } = await A.c.from("conversations").select("id").eq("is_defau
     check("collections: need a name", !!blank.error);
     psql("delete from public.memory_collections; delete from public.memories where title = 'Testmoment'");
   }
+  // Love Language
+  {
+    psql("delete from public.love_prefs");
+    const shared = await A.c.from("love_prefs").insert({ category: "foods", body: "Pasta al limone" }).select().single();
+    check("love: entry saved", !shared.error && shared.data.shared === true, shared.error?.message);
+    const secret = await A.c.from("love_prefs").insert({ category: "happy", body: "Nur für mich", shared: false }).select().single();
+    const seen = await L.c.from("love_prefs").select("body");
+    check("love: partner sees only shared entries", (seen.data ?? []).length === 1 && seen.data[0].body === "Pasta al limone");
+    const own = await A.c.from("love_prefs").select("id");
+    check("love: owner sees all own entries", (own.data ?? []).length === 2);
+    const hijack = await L.c.from("love_prefs").update({ body: "geändert" }).eq("id", shared.data.id).select();
+    check("love: partner cannot edit", (hijack.data ?? []).length === 0);
+    const kill = await L.c.from("love_prefs").delete().eq("id", shared.data.id).select();
+    check("love: partner cannot delete", (kill.data ?? []).length === 0);
+    const asOther = await L.c.from("love_prefs").insert({ category: "foods", body: "x", user_id: A.id });
+    check("love: cannot write in the partner's name", !!asOther.error);
+    const badCat = await A.c.from("love_prefs").insert({ category: "salary", body: "x" });
+    check("love: only known categories", !!badCat.error);
+    const dupe = await A.c.from("love_prefs").insert({ category: "foods", body: "  pasta al LIMONE " });
+    check("love: no duplicates", !!dupe.error);
+    const owner = await A.c.from("love_prefs").update({ user_id: L.id }).eq("id", secret.data.id);
+    check("love: owner cannot be changed", !!owner.error);
+    const strangers = await client().from("love_prefs").select("id");
+    check("love: strangers see nothing", (strangers.data ?? []).length === 0);
+    psql("delete from public.love_prefs");
+  }
   // Voice postcards
   {
     psql("delete from public.voice_notes");

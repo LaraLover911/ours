@@ -885,6 +885,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"love_prefs": {
+                  Row: {
+                    "body": string,"category": string,"created_at": string,"id": string,"shared": boolean,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "body": string,"category": string,"created_at"?: string,"id"?: string,"shared"?: boolean,"updated_at"?: string,"user_id"?: string
+                  }
+                  Update: {
+                    "body"?: string,"category"?: string,"created_at"?: string,"id"?: string,"shared"?: boolean,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "love_prefs_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"memories": {
                   Row: {
                     "category": string,"created_at": string,"created_by": string,"description": string | null,"happened_on": string | null,"id": string,"is_favorite": boolean,"location": string | null,"title": string,"updated_at": string

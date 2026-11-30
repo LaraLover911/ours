@@ -1,5 +1,6 @@
 "use client";
 
+import { LoveHints } from "@/components/couple/love-page";
 import * as React from "react";
 import { motion } from "motion/react";
 import { Archive, CalendarClock, Gift, Mic, Plus, Square, Trash2, X } from "lucide-react";
@@ -208,6 +209,7 @@ function DropEditor({ open, onOpenChange, onSaved }: { open: boolean; onOpenChan
               </fieldset>
             ) : null}
 
+            <LoveHints categories={["surprises", "foods", "happy"]} title={`Ideen: darüber freut sich ${name}`} />
             <fieldset>
               <legend className="mb-2 text-[13px] font-medium">Ein kleines Geschenk dazu <span className="font-normal text-muted-foreground">(optional)</span></legend>
               <div className="grid grid-cols-5 gap-2">
