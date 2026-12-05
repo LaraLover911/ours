@@ -1,10 +1,11 @@
 import type { MetadataRoute } from "next";
+import { CLOSED } from "@/lib/closed";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "ours. — Abdullah & Lara",
+    name: CLOSED ? "ours." : "ours. — Abdullah & Lara",
     short_name: "ours.",
-    description: "just us, in our own little universe.",
+    description: CLOSED ? "" : "just us, in our own little universe.",
     start_url: "/",
     display: "standalone",
     background_color: "#FAF7F5",

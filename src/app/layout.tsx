@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Instrument_Serif } from "next/font/google";
 import { Toaster } from "sonner";
 import "./globals.css";
+import { CLOSED } from "@/lib/closed";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"], display: "swap" });
 const instrumentSerif = Instrument_Serif({
@@ -13,8 +14,8 @@ const instrumentSerif = Instrument_Serif({
 });
 
 export const metadata: Metadata = {
-  title: { default: "ours. — Abdullah & Lara", template: "%s · ours." },
-  description: "just us, in our own little universe.",
+  title: CLOSED ? { absolute: "Nicht mehr da" } : { default: "ours. — Abdullah & Lara", template: "%s · ours." },
+  description: CLOSED ? undefined : "just us, in our own little universe.",
   applicationName: "ours.",
   appleWebApp: { capable: true, title: "ours.", statusBarStyle: "default" },
   robots: { index: false, follow: false, nocache: true, googleBot: { index: false, follow: false } },
