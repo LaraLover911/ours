@@ -1,6 +1,6 @@
 /**
  * Closed mode: every page shows only the "gone" screen. Nothing is deleted;
  * all data stays in Supabase. To reopen the app, set CLOSED to false
- * (or set OURS_CLOSED=0 on Vercel) and redeploy.
+ * Off by default. To close again, set OURS_CLOSED=1 on Vercel (or change this line) and redeploy.
  */
-export const CLOSED: boolean = process.env.OURS_CLOSED !== "0";
+export const CLOSED: boolean = process.env.OURS_CLOSED === "1";
